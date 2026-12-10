@@ -4,27 +4,34 @@
 /*
  * Tokens de docs/DESIGN_SYSTEM.md §2 (clair / sombre via prefers-color-scheme).
  * Les noms shadcn (--background, --primary…) pointent vers ces tokens.
- * Les composants et le reste du thème sont complétés au jalon M2.
+ *
+ * Écarts assumés pour le contraste AA (vérifié par tests/unit/design-tokens.test.ts) :
+ * - clair : --ink-2 #64748B → #5E6E84, --ok #059669 → #047857, --err #DC2626 → #C81E1E ;
+ * - --line-strong (nouveau) : bordure des champs, 3:1 minimum sur la carte.
+ *   --line reste réservé aux séparateurs décoratifs.
  */
 :root {
   --bg: #f8fafc;
   --card-bg: #ffffff;
   --soft: #f1f5f9;
   --ink: #0f172a;
-  --ink-2: #64748b;
+  --ink-2: #5e6e84;
   --line: #e2e8f0;
+  --line-strong: #7f8fa5;
   --brand: #7c3aed;
   --brand-soft: #f3eeff;
   --brand-line: #ddd0fb;
   --secondary-bg: #1e293b;
-  --ok: #059669;
+  --ok: #047857;
   --ok-soft: #ecfdf5;
   --warn: #b45309;
   --warn-soft: #fffbeb;
-  --err: #dc2626;
+  --err: #c81e1e;
   --err-soft: #fef2f2;
 
   --radius: 10px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.04);
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Correspondance shadcn/ui */
   --background: var(--bg);
@@ -43,8 +50,10 @@
   --accent-foreground: var(--ink);
   --destructive: var(--err);
   --border: var(--line);
-  --input: var(--line);
+  --input: var(--line-strong);
   --ring: var(--brand);
+
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,6 +64,7 @@
     --ink: #e2e8f0;
     --ink-2: #94a3b8;
     --line: #253047;
+    --line-strong: #5a6982;
     --brand: #a78bfa;
     --brand-soft: #241a3d;
     --brand-line: #4c3a7a;
@@ -68,6 +78,8 @@
 
     --primary-foreground: #0b1120;
     --secondary-foreground: #0b1120;
+
+    color-scheme: dark;
   }
 }
 
@@ -97,6 +109,7 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-primary-soft: var(--brand-soft);
   --color-primary-line: var(--brand-line);
   --color-ok: var(--ok);
@@ -106,10 +119,28 @@
   --color-err: var(--err);
   --color-err-soft: var(--err-soft);
 
+  /* Rayons (§4) : champs et boutons 10, options 12, carte principale 16. */
   --radius-sm: 8px;
   --radius-md: var(--radius);
   --radius-lg: 12px;
   --radius-xl: 16px;
+
+  --shadow-card: var(--shadow-card);
+  --ease-out-soft: var(--ease-out-soft);
+
+  --animate-reveal: reveal 300ms var(--ease-out-soft) both;
+  --animate-step-in: reveal 350ms var(--ease-out-soft) both;
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 @layer base {
@@ -120,5 +151,22 @@
     @apply bg-background text-foreground;
     font-size: 16px;
     line-height: 1.55;
+  }
+  /* Focus visible partout, y compris sur les éléments natifs restylés. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* §7 : toutes les animations sont désactivées si l'utilisateur le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

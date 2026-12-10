@@ -46,3 +46,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Captures Playwright (régénérées par pnpm test:e2e)
+/tests/e2e/__screenshots__/
