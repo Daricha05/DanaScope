@@ -43,7 +43,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Toaster } from "@/components/ui/sonner";
 import { DEMO_FILES, DEMO_STATES, type DemoState, demoErrors, filledData } from "./demo-data";
 
 function initFor(state: DemoState) {
@@ -91,7 +90,6 @@ export function FieldsGallery({ state }: { state: DemoState }) {
       </BriefStoreProvider>
 
       <Primitives />
-      <Toaster />
     </main>
   );
 }

@@ -6,6 +6,10 @@ const baseURL = `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
+  // Serveur de développement : la première navigation vers une route compile à la demande
+  // (plusieurs secondes sous Windows), d'où des délais plus larges que ceux par défaut.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",

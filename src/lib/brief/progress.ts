@@ -44,3 +44,27 @@ export function remainingMinutes(input: ProgressInput): number {
   const done = new Set(doneSteps(input));
   return STEPS.filter((s) => !done.has(s.key)).reduce((sum, s) => sum + s.minutes, 0);
 }
+
+export interface ProgressSummary {
+  /** État de chaque étape, dans l'ordre de STEPS. */
+  statuses: StepStatus[];
+  percent: number;
+  minutes: number;
+}
+
+/**
+ * Tout l'état de progression en une passe (une seule validation par étape enregistrée) :
+ * utilisé par l'interface à chaque modification. Mêmes règles que les fonctions ci-dessus.
+ */
+export function progressSummary(input: ProgressInput & { currentStep?: number }): ProgressSummary {
+  const done = new Set(doneSteps(input));
+  return {
+    statuses: STEPS.map((s, i) => {
+      if (i === input.currentStep) return "current";
+      if (!input.completedSteps.includes(s.key)) return "todo";
+      return done.has(s.key) ? "done" : "warning";
+    }),
+    percent: Math.round((done.size / TOTAL_STEPS) * 100),
+    minutes: STEPS.filter((s) => !done.has(s.key)).reduce((sum, s) => sum + s.minutes, 0),
+  };
+}

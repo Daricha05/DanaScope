@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 et M1 validés ; M2 (design system + composants de champ, galerie `/dev/fields`) réalisé, en attente de validation.** Prochain jalon : M3 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 à M2 validés ; M3 (coquille du questionnaire, étapes 1 à 4, jeton de démo `/b/demo`) réalisé, en attente de validation.** Prochain jalon : M4 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
@@ -12,6 +12,7 @@ Particularités de l'environnement local (écarts assumés par rapport aux docs)
 - **Port PostgreSQL** configurable par `POSTGRES_PORT` (5432 par défaut) ; sur ce poste, 5432 est pris par un autre projet, d'où `5433` dans `.env`.
 - **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
 - Docker Desktop doit être démarré avant `pnpm db:up`.
+- **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
 
 Outil web full stack permettant aux clients d'une agence web de remplir eux-mêmes le brief de leur futur site vitrine (12 étapes), et à l'agence de recevoir, consulter et exporter ces briefs.
 

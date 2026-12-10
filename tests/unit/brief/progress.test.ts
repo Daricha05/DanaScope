@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { emptyBriefData } from "@/lib/brief/defaults";
-import { doneSteps, progress, remainingMinutes, stepStatus } from "@/lib/brief/progress";
+import {
+  doneSteps,
+  progress,
+  progressSummary,
+  remainingMinutes,
+  stepStatus,
+} from "@/lib/brief/progress";
 import { STEP_KEYS, STEPS } from "@/lib/brief/steps";
 import { full } from "./helpers";
 
@@ -54,5 +60,28 @@ describe("stepStatus", () => {
 
   it("todo : jamais enregistrée", () => {
     expect(stepStatus("budget", { data, completedSteps })).toBe("todo");
+  });
+});
+
+describe("progressSummary", () => {
+  it("équivaut aux fonctions unitaires", () => {
+    const data = full();
+    data.company.city = ""; // étape 1 devient invalide
+    const input = { data, completedSteps: ["company", "business", "seo"], currentStep: 3 };
+    const summary = progressSummary(input);
+    expect(summary.statuses).toEqual(STEPS.map((s) => stepStatus(s.key, input)));
+    expect(summary.percent).toBe(progress(input));
+    expect(summary.minutes).toBe(remainingMinutes(input));
+    expect(summary.statuses[0]).toBe("warning");
+    expect(summary.statuses[1]).toBe("done");
+    expect(summary.statuses[3]).toBe("current");
+    expect(summary.statuses[4]).toBe("todo");
+  });
+
+  it("brief vide : 0 %, toutes les minutes", () => {
+    const summary = progressSummary({ data: emptyBriefData(), completedSteps: [] });
+    expect(summary.percent).toBe(0);
+    expect(summary.minutes).toBe(STEPS.reduce((n, s) => n + s.minutes, 0));
+    expect(summary.statuses.every((s) => s === "todo")).toBe(true);
   });
 });

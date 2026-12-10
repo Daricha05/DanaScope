@@ -55,15 +55,13 @@ describe("briefStore", () => {
 
   it("addFile / removeFile", () => {
     const store = createBriefStore({ data: emptyBriefData() });
-    store
-      .getState()
-      .addFile({
-        id: "f1",
-        name: "a.pdf",
-        size: 1,
-        mimeType: "application/pdf",
-        category: "other",
-      });
+    store.getState().addFile({
+      id: "f1",
+      name: "a.pdf",
+      size: 1,
+      mimeType: "application/pdf",
+      category: "other",
+    });
     expect(Object.keys(store.getState().files)).toEqual(["f1"]);
     store.getState().removeFile("f1");
     expect(store.getState().files).toEqual({});
