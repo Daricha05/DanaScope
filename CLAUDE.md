@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 (socle technique) réalisé, en attente de validation.** Prochain jalon : M1 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 validé ; M1 (logique métier `src/lib/brief`) réalisé, en attente de validation.** Prochain jalon : M2 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
