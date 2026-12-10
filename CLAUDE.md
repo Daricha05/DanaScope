@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 à M3 validés ; M4 (étapes 5 à 12, questionnaire complet sur `/b/demo`) réalisé, en attente de validation.** Prochain jalon : M5 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 à M4 validés ; M5 (persistance serveur : Prisma, API `/api/b/{token}`, sauvegarde auto, reprise, hors ligne) réalisé, en attente de validation.** Prochain jalon : M6 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
@@ -13,6 +13,8 @@ Particularités de l'environnement local (écarts assumés par rapport aux docs)
 - **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
 - Docker Desktop doit être démarré avant `pnpm db:up`.
 - **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
+- **Base requise pour les tests** : `pnpm test` applique les migrations sur `DATABASE_URL_TEST` (base `briefsite_test`, `tests/global-setup.ts`) pour les tests de `src/server/` ; sans cette variable, ils sont ignorés. Les tests e2e créent un brief neuf par test directement en base (`tests/e2e/fixtures.ts`) : `pnpm db:up && pnpm db:migrate` avant `pnpm test:e2e`. `tests/e2e/global-setup.ts` préchauffe les routes du serveur de dev.
+- **Poste lent** : Docker Desktop peut arrêter les conteneurs sous forte charge mémoire (serveur de dev + navigateurs) ; relancer `pnpm db:up`. Lancer les e2e avec `--workers=1` en cas d'instabilité.
 
 Outil web full stack permettant aux clients d'une agence web de remplir eux-mêmes le brief de leur futur site vitrine (12 étapes), et à l'agence de recevoir, consulter et exporter ces briefs.
 
