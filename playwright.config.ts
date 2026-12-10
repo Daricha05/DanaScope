@@ -1,10 +1,15 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+// Les fixtures créent les briefs de test directement en base (DATABASE_URL de .env).
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 const PORT = Number(process.env.PORT ?? 3000);
 const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   // Serveur de développement : la première navigation vers une route compile à la demande
   // (plusieurs secondes sous Windows), d'où des délais plus larges que ceux par défaut.

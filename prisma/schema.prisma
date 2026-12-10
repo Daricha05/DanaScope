@@ -1,6 +1,6 @@
-// Schéma Prisma de BriefSite.
-// M0 : schéma vide. Les modèles (User, Brief, BriefFile, BriefEvent, BriefNote, RateLimit)
-// arrivent au jalon M5, selon docs/DATA_MODEL.md §3.
+// Schéma Prisma de BriefSite (docs/DATA_MODEL.md §3).
+// Les réponses du client sont un seul document JSON (`Brief.data`, typé BriefData) ;
+// les colonnes utiles aux listes sont dénormalisées à chaque sauvegarde (§5).
 
 generator client {
   provider = "prisma-client-js"
@@ -9,4 +9,125 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum BriefStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  ACCEPTED
+  ARCHIVED
+}
+
+enum UploadStatus {
+  PENDING
+  UPLOADED
+  FAILED
+}
+
+enum EventType {
+  CREATED
+  OPENED
+  STEP_COMPLETED
+  SAVED_OFFLINE_SYNC
+  SUBMITTED
+  REOPENED
+  STATUS_CHANGED
+  EXPORTED
+  RESUME_LINK_SENT
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String?
+  passwordHash String
+  role         Role        @default(ADMIN)
+  createdAt    DateTime    @default(now())
+  briefs       Brief[]     @relation("CreatedBy")
+  notes        BriefNote[]
+}
+
+model Brief {
+  id             String      @id @default(cuid())
+  reference      String      @unique // BS-20261210-7K3Q
+  token          String      @unique // nanoid(32), lien client
+  status         BriefStatus @default(DRAFT)
+  data           Json // BriefData
+  version        Int         @default(0) // contrôle d'accès concurrent
+  currentStep    Int         @default(0)
+  completedSteps String[]    @default([])
+  progress       Int         @default(0) // 0-100, dénormalisé
+  // dénormalisés pour la liste admin
+  companyName    String?
+  contactName    String?
+  contactEmail   String?
+  // invitation
+  inviteName     String?
+  inviteEmail    String?
+  internalNote   String?
+  createdById    String?
+  createdBy      User?       @relation("CreatedBy", fields: [createdById], references: [id])
+  firstOpenedAt  DateTime?
+  lastActivityAt DateTime?
+  submittedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  files          BriefFile[]
+  events         BriefEvent[]
+  notes          BriefNote[]
+
+  @@index([status, updatedAt])
+}
+
+model BriefFile {
+  id           String       @id @default(cuid())
+  briefId      String
+  brief        Brief        @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  field        String // chemin du champ : "contents.files", "company.logo_files", "business.items.<itemId>.photo", "credibility.details.<code>.files"
+  category     String // logo, brand_guide, photos_products, product_photo, certifications…
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String       @unique // briefs/<briefId>/<fileId>-<slug>.<ext>
+  width        Int?
+  height       Int?
+  status       UploadStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  deletedAt    DateTime? // suppression logique ; nettoyage du stockage par un job
+
+  @@index([briefId])
+}
+
+model BriefEvent {
+  id        String    @id @default(cuid())
+  briefId   String
+  brief     Brief     @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  type      EventType
+  payload   Json?
+  createdAt DateTime  @default(now())
+
+  @@index([briefId, createdAt])
+}
+
+model BriefNote {
+  id        String   @id @default(cuid())
+  briefId   String
+  brief     Brief    @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+/// Limitation de débit simple, sans Redis.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }

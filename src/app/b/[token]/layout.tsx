@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { BriefAutosave } from "@/components/brief/BriefAutosave";
 import { BriefStoreProvider } from "@/components/brief/BriefStoreProvider";
-import { getBriefByToken } from "@/server/briefs";
+import { openBrief } from "@/server/briefs";
 
 export const metadata: Metadata = {
   title: { template: "%s · BriefSite", default: "Votre brief · BriefSite" },
   robots: { index: false, follow: false },
 };
 
-/** Charge le brief côté serveur et crée le store du questionnaire (404 si jeton inconnu). */
+/**
+ * Charge le brief côté serveur (404 si jeton inconnu), crée le store du questionnaire et
+ * branche la sauvegarde automatique. Le layout reste monté d'une étape à l'autre : le
+ * store et la file de sauvegarde survivent à la navigation.
+ */
 export default async function BriefLayout({
   children,
   params,
@@ -18,7 +23,7 @@ export default async function BriefLayout({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const brief = await getBriefByToken(token);
+  const brief = await openBrief(token);
   if (!brief) notFound();
 
   return (
@@ -27,10 +32,11 @@ export default async function BriefLayout({
       reference={brief.reference}
       status={brief.status}
       data={brief.data}
+      version={brief.version}
       completedSteps={brief.completedSteps}
       currentStep={brief.currentStep}
     >
-      {children}
+      <BriefAutosave updatedAt={brief.updatedAt}>{children}</BriefAutosave>
     </BriefStoreProvider>
   );
 }

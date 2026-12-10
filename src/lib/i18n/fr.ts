@@ -39,6 +39,14 @@ export const fr = {
     status: (step: number, title: string) => `Étape ${step} sur 12 · ${title}`,
     percent: (p: number) => `${p} % complété`,
     resume: "Reprendre maintenant",
+    emailTitle: "Recevoir le lien par email",
+    emailText: "Pour retrouver facilement votre brief, recevez ce lien dans votre boîte mail.",
+    emailLabel: "Votre adresse email",
+    emailSend: "Envoyer le lien",
+    emailSending: "Envoi…",
+    emailSent: (email: string) => `Lien envoyé à ${email}. Pensez à vérifier vos indésirables.`,
+    emailInvalid: "Indiquez une adresse email valide (ex. nom@domaine.com).",
+    emailError: "L'envoi n'a pas abouti. Réessayez dans quelques instants.",
   },
 
   shell: {
@@ -61,6 +69,18 @@ export const fr = {
     saving: "Enregistrement…",
     saved: (time: string) => `Enregistré à ${time}`,
     offline: "Hors ligne, enregistré sur cet appareil",
+    error: "Sauvegarde en attente",
+    conflictTitle: "Vos réponses ont été modifiées ailleurs",
+    conflictText:
+      "Ce brief a été modifié depuis un autre onglet ou un autre appareil. Rechargez la page pour retrouver la dernière version.",
+    lockedTitle: "Ce brief a déjà été envoyé",
+    lockedText: "Il ne peut plus être modifié. Rechargez la page pour le consulter.",
+    reload: "Recharger la page",
+    restoreTitle: "Restaurer les réponses enregistrées sur cet appareil ?",
+    restoreText: (date: string) =>
+      `Vous avez modifié ce brief le ${date}, sans connexion. Ces réponses n'ont pas encore été envoyées.`,
+    restore: "Restaurer mes réponses",
+    discard: "Ignorer",
   },
 
   help: {
@@ -82,6 +102,18 @@ export const fr = {
       n > 1
         ? `${n} informations à compléter avant de continuer`
         : "Une information à compléter avant de continuer",
+  },
+
+  api: {
+    NOT_FOUND: "Ce brief est introuvable. Vérifiez le lien reçu.",
+    BRIEF_LOCKED: "Ce brief a déjà été envoyé : il ne peut plus être modifié.",
+    VERSION_CONFLICT: "Vos réponses ont été modifiées ailleurs. Rechargez la page.",
+    INVALID_REQUEST: "Requête invalide.",
+    INVALID_DATA: "Certaines réponses ne peuvent pas être enregistrées. Rechargez la page.",
+    INVALID_EMAIL: "Indiquez une adresse email valide (ex. nom@domaine.com).",
+    RATE_LIMITED: "Trop de demandes. Réessayez dans quelques instants.",
+    EMAIL_FAILED: "L'email n'a pas pu être envoyé. Réessayez plus tard.",
+    SERVER_ERROR: "Une erreur est survenue. Réessayez dans quelques instants.",
   },
 
   count: (n: number, one: string, many: string) => `${n} ${plural(n, one, many)}`,

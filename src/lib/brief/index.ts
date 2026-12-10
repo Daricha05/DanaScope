@@ -4,6 +4,7 @@
  */
 export * from "./conditions";
 export * from "./defaults";
+export * from "./denormalize";
 export * from "./export";
 export * from "./migrate";
 export * from "./normalize";

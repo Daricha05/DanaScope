@@ -14,8 +14,13 @@ export function DialogContent({
   className,
   children,
   size = "default",
+  hideClose = false,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { size?: "default" | "wide" }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  size?: "default" | "wide";
+  /** Fenêtre bloquante : pas de bouton de fermeture. */
+  hideClose?: boolean;
+}) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
@@ -29,12 +34,14 @@ export function DialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          className="absolute top-3 right-3 grid size-11 place-items-center rounded-md text-ink-2 hover:bg-soft hover:text-ink"
-          aria-label="Fermer"
-        >
-          <X className="size-5" aria-hidden />
-        </DialogPrimitive.Close>
+        {hideClose ? null : (
+          <DialogPrimitive.Close
+            className="absolute top-3 right-3 grid size-11 place-items-center rounded-md text-ink-2 hover:bg-soft hover:text-ink"
+            aria-label="Fermer"
+          >
+            <X className="size-5" aria-hidden />
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

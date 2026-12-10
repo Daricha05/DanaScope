@@ -9,6 +9,7 @@ import type { FieldErrors } from "@/lib/brief/types";
 import { fr } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useSaveNow } from "./BriefAutosave";
 import { useBriefStore, useBriefStoreApi } from "./BriefStoreProvider";
 import { fieldIds } from "./fields";
 import { iconByName } from "./icons";
@@ -52,6 +53,7 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
   const groups = STEP_GROUPS[step.key];
   const api = useBriefStoreApi();
   const goTo = useGoToStep();
+  const saveNow = useSaveNow();
   const position = useBriefStore((s) => s.group);
   const hasErrors = useBriefStore((s) => Object.keys(s.errors).length > 0);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -119,6 +121,7 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
 
     setErrors({});
     completeStep(step.key);
+    saveNow(); // « Enregistrer et continuer » : sauvegarde immédiate, sans attendre le délai.
     toast.success(fr.step.saved(step.number));
     // M7 : la dernière étape mènera au récapitulatif.
     if (!isLastStep) goTo(stepIndex + 1);

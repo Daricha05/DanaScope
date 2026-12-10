@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 /**
  * M4 : parcours des 12 étapes sur ordinateur, avec chaque condition clé de ROADMAP.md
@@ -21,11 +22,11 @@ async function next(page: Page, slug: string, stepNumber: number) {
     .getByRole("button", { name: /^Enregistrer et (continuer|voir le récapitulatif)/ })
     .click();
   await expect(page.getByText(`Étape ${stepNumber} enregistrée`)).toBeVisible();
-  if (slug) await expect(page).toHaveURL(new RegExp(`/b/demo/${slug}$`));
+  if (slug) await expect(page).toHaveURL(new RegExp(`/${slug}$`));
 }
 
-test("parcours complet des 12 étapes", async ({ page }) => {
-  await page.goto("/b/demo/identite");
+test("parcours complet des 12 étapes", async ({ page, brief }) => {
+  await page.goto(`/b/${brief.token}/identite`);
 
   // Étape 1 — logo envoyé (envoi simulé).
   await page.getByLabel(/^Nom commercial/).fill("Tanà Bois");
@@ -177,8 +178,8 @@ test("parcours complet des 12 étapes", async ({ page }) => {
   await expect(features.getByRole("checkbox", { name: /Multilingue/ })).toBeChecked();
 });
 
-test("étape 7 : types de documents cochés et jauge", async ({ page }) => {
-  await page.goto("/b/demo/contenus");
+test("étape 7 : types de documents cochés et jauge", async ({ page, brief }) => {
+  await page.goto(`/b/${brief.token}/contenus`);
   const select = field(page, "contents.files").getByLabel("Type de document");
   await expect(select.locator("option")).toHaveCount(9);
   await pick(group(page, /Quels documents pouvez-vous fournir/), "Brochure commerciale");
@@ -198,8 +199,8 @@ test("étape 7 : types de documents cochés et jauge", async ({ page }) => {
   ).toContainText("Brochure commerciale");
 });
 
-test("étape 9 : au moins un moyen de contact", async ({ page }) => {
-  await page.goto("/b/demo/contact");
+test("étape 9 : au moins un moyen de contact", async ({ page, brief }) => {
+  await page.goto(`/b/${brief.token}/contact`);
   await page.getByRole("button", { name: "Enregistrer et continuer" }).click();
   await expect(
     page.getByText("Indiquez au moins un téléphone, un WhatsApp ou un email."),

@@ -26,7 +26,18 @@ export interface GroupPosition {
   index: number;
 }
 
-export type SaveState = "idle" | "saving" | "saved" | "offline";
+/**
+ * État de la sauvegarde automatique. `conflict` (modifié ailleurs) et `locked` (brief
+ * envoyé) arrêtent la sauvegarde jusqu'au rechargement de la page.
+ */
+export type SaveState = "idle" | "saving" | "saved" | "offline" | "error" | "conflict" | "locked";
+
+/** Réponses que l'on peut restaurer (brouillon local fait hors ligne). */
+export interface DraftSnapshot {
+  data: BriefData;
+  completedSteps: StepKey[];
+  currentStep: number;
+}
 
 export interface BriefState {
   token: string;
@@ -39,6 +50,8 @@ export interface BriefState {
   /** Index (0-11) de la dernière étape ouverte (reprise). */
   currentStep: number;
   group: GroupPosition | null;
+  /** Version du brief en base (verrou optimiste de la sauvegarde). */
+  version: number;
   saveState: SaveState;
   savedAt: string | null;
 
@@ -51,6 +64,11 @@ export interface BriefState {
   completeStep: (key: StepKey) => void;
   setCurrentStep: (index: number) => void;
   setGroup: (group: GroupPosition | null) => void;
+  setSaveState: (saveState: SaveState) => void;
+  /** Sauvegarde réussie : nouvelle version et heure d'enregistrement. */
+  markSaved: (version: number, savedAt: string) => void;
+  /** Reprend un brouillon local (la sauvegarde automatique l'enverra ensuite). */
+  restoreDraft: (draft: DraftSnapshot) => void;
 }
 
 export interface BriefStoreInit {
@@ -62,6 +80,7 @@ export interface BriefStoreInit {
   files?: Record<string, UploadedFile>;
   completedSteps?: StepKey[];
   currentStep?: number;
+  version?: number;
   savedAt?: string | null;
 }
 
@@ -80,6 +99,7 @@ export function createBriefStore(init: BriefStoreInit) {
     completedSteps: init.completedSteps ?? [],
     currentStep: init.currentStep ?? 0,
     group: null,
+    version: init.version ?? 0,
     saveState: "idle",
     savedAt: init.savedAt ?? null,
 
@@ -114,6 +134,13 @@ export function createBriefStore(init: BriefStoreInit) {
     setCurrentStep: (currentStep) => setState({ currentStep }),
 
     setGroup: (group) => setState({ group }),
+
+    setSaveState: (saveState) => setState({ saveState }),
+
+    markSaved: (version, savedAt) => setState({ version, savedAt }),
+
+    restoreDraft: ({ data, completedSteps, currentStep }) =>
+      setState({ data: normalize(data), completedSteps, currentStep, errors: {} }),
   }));
 }
 

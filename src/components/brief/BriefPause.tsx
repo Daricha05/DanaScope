@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { BriefHeader } from "./BriefHeader";
 import { useBriefStore } from "./BriefStoreProvider";
 import { ProgressTrack } from "./ProgressBar";
+import { ResumeLinkForm } from "./ResumeLinkForm";
 import { stepHref, useProgress } from "./useBriefNav";
 
 /** « Votre progression est enregistrée » (après « Quitter et reprendre plus tard »). */
@@ -43,6 +44,9 @@ export function BriefPause() {
               {fr.pause.resume} <ArrowRight aria-hidden />
             </Link>
           </Button>
+          <div className="w-full border-t border-line pt-5">
+            <ResumeLinkForm />
+          </div>
         </div>
       </main>
     </div>

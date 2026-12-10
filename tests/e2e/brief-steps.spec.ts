@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
-/** M3 : coquille du questionnaire et étapes 1 à 4 (jeton de démonstration « demo »). */
+/** M3 : coquille du questionnaire et étapes 1 à 4 (un brief neuf par test, voir fixtures.ts). */
 
 const SHOTS = "tests/e2e/__screenshots__";
 
@@ -18,14 +19,14 @@ async function fillStep1(page: Page) {
 test.describe("ordinateur", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("accueil puis étape 1", async ({ page }) => {
-    await page.goto("/b/demo");
+  test("accueil puis étape 1", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Préparons votre futur site web" }),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/brief-welcome-1440.png`, fullPage: true });
     await page.getByRole("link", { name: /Commencer mon brief/ }).click();
-    await expect(page).toHaveURL(/\/b\/demo\/identite$/);
+    await expect(page).toHaveURL(/\/identite$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Identité de l'entreprise" }),
     ).toBeVisible();
@@ -34,8 +35,8 @@ test.describe("ordinateur", () => {
     await page.screenshot({ path: `${SHOTS}/brief-step1-1440.png`, fullPage: true });
   });
 
-  test("validation : encadré, toast, focus sur la première erreur", async ({ page }) => {
-    await page.goto("/b/demo/identite");
+  test("validation : encadré, toast, focus sur la première erreur", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/identite`);
     await page.getByRole("button", { name: /Enregistrer et continuer/ }).click();
     await expect(
       page.getByRole("alert").filter({ hasText: "Quelques informations sont à compléter" }),
@@ -56,12 +57,13 @@ test.describe("ordinateur", () => {
 
   test("enregistrer, étape suivante, état terminé, bouton Retour du navigateur", async ({
     page,
+    brief,
   }) => {
-    await page.goto("/b/demo/identite");
+    await page.goto(`/b/${brief.token}/identite`);
     await fillStep1(page);
     await page.getByRole("button", { name: /Enregistrer et continuer/ }).click();
     await expect(page.getByText("Étape 1 enregistrée")).toBeVisible();
-    await expect(page).toHaveURL(/\/b\/demo\/activite$/);
+    await expect(page).toHaveURL(/\/activite$/);
     const nav = page.getByRole("navigation", { name: "Étapes du questionnaire" });
     await expect(nav.getByRole("link", { name: /Étape 1.*Identité.*terminée/ })).toBeVisible();
     await expect(nav.getByRole("link", { name: /Étape 2/ })).toHaveAttribute(
@@ -71,7 +73,7 @@ test.describe("ordinateur", () => {
     await expect(page.getByText(/≈ \d+ min restantes · 8 %/)).toBeVisible();
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/b\/demo\/identite$/);
+    await expect(page).toHaveURL(/\/identite$/);
     await expect(page.getByLabel(/Nom commercial/)).toHaveValue("Tanà Bois");
 
     // Étape devenue invalide : triangle « à compléter ».
@@ -80,8 +82,8 @@ test.describe("ordinateur", () => {
     await expect(nav.getByRole("link", { name: /Étape 1.*à compléter/ })).toBeVisible();
   });
 
-  test("navigation libre et Précédent", async ({ page }) => {
-    await page.goto("/b/demo/identite");
+  test("navigation libre et Précédent", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/identite`);
     await page
       .getByRole("navigation", { name: "Étapes du questionnaire" })
       .getByRole("link", { name: /Objectifs/ })
@@ -91,8 +93,8 @@ test.describe("ordinateur", () => {
     await expect(page).toHaveURL(/\/clients$/);
   });
 
-  test("étape 2 : prix et liste détaillée", async ({ page }) => {
-    await page.goto("/b/demo/activite");
+  test("étape 2 : prix et liste détaillée", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/activite`);
     await expect(page.getByLabel(/Comment souhaitez-vous afficher vos prix/)).toHaveCount(0);
     await pick(page, /Avez-vous des tarifs/, "Oui");
     await expect(
@@ -103,8 +105,8 @@ test.describe("ordinateur", () => {
     await expect(page.locator('[data-path="business.items.0.price"] input')).toBeVisible();
   });
 
-  test("étape 3 : « Autres » révèle la précision obligatoire", async ({ page }) => {
-    await page.goto("/b/demo/clients");
+  test("étape 3 : « Autres » révèle la précision obligatoire", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/clients`);
     await page
       .getByRole("group", { name: /Types de clients/ })
       .getByText("Autres", { exact: true })
@@ -112,8 +114,8 @@ test.describe("ordinateur", () => {
     await expect(page.getByLabel(/Précisez les autres types de clients/)).toBeVisible();
   });
 
-  test("étape 4 : la priorité ne propose que les objectifs cochés", async ({ page }) => {
-    await page.goto("/b/demo/objectifs");
+  test("étape 4 : la priorité ne propose que les objectifs cochés", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/objectifs`);
     await expect(
       page.getByText("Choisissez d'abord un ou plusieurs objectifs ci-dessus."),
     ).toBeVisible();
@@ -131,8 +133,8 @@ test.describe("ordinateur", () => {
     await page.screenshot({ path: `${SHOTS}/brief-step4-1440.png`, fullPage: true });
   });
 
-  test("Quitter et reprendre plus tard", async ({ page }) => {
-    await page.goto("/b/demo/clients");
+  test("Quitter et reprendre plus tard", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/clients`);
     await page.getByRole("link", { name: "Quitter et reprendre plus tard" }).click();
     await expect(
       page.getByRole("heading", { name: "Votre progression est enregistrée" }),
@@ -141,17 +143,17 @@ test.describe("ordinateur", () => {
     await expect(page).toHaveURL(/\/clients$/);
   });
 
-  test("jeton ou étape inconnus : 404", async ({ page }) => {
+  test("jeton ou étape inconnus : 404", async ({ page, brief }) => {
     expect((await page.goto("/b/inconnu"))?.status()).toBe(404);
-    expect((await page.goto("/b/demo/nimporte"))?.status()).toBe(404);
+    expect((await page.goto(`/b/${brief.token}/nimporte`))?.status()).toBe(404);
   });
 });
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("une partie à la fois, pied fixe, Continuer valide la partie", async ({ page }) => {
-    await page.goto("/b/demo/identite");
+  test("une partie à la fois, pied fixe, Continuer valide la partie", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/identite`);
     await expect(page.getByText("Partie 1 sur 3 · Votre entreprise")).toBeVisible();
     await expect(page.getByLabel(/^Ville/)).toBeHidden();
     await page.screenshot({ path: `${SHOTS}/brief-step1-390.png`, fullPage: true });
@@ -182,8 +184,8 @@ test.describe("mobile", () => {
     await expect(page.getByText("Partie 3 sur 3 · Site et logo")).toBeVisible();
   });
 
-  test("tiroir des étapes", async ({ page }) => {
-    await page.goto("/b/demo/identite");
+  test("tiroir des étapes", async ({ page, brief }) => {
+    await page.goto(`/b/${brief.token}/identite`);
     await page.getByRole("button", { name: "Voir les étapes" }).click();
     const drawer = page.getByRole("dialog", { name: "Étapes" });
     await expect(drawer).toBeVisible();
@@ -193,13 +195,13 @@ test.describe("mobile", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("pas de défilement horizontal", async ({ page }) => {
+  test("pas de défilement horizontal", async ({ page, brief }) => {
     for (const path of [
-      "/b/demo",
-      "/b/demo/identite",
-      "/b/demo/activite",
-      "/b/demo/clients",
-      "/b/demo/objectifs",
+      `/b/${brief.token}`,
+      `/b/${brief.token}/identite`,
+      `/b/${brief.token}/activite`,
+      `/b/${brief.token}/clients`,
+      `/b/${brief.token}/objectifs`,
     ]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
@@ -208,7 +210,7 @@ test.describe("mobile", () => {
       );
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
-    await page.goto("/b/demo");
+    await page.goto(`/b/${brief.token}`);
     await page.screenshot({ path: `${SHOTS}/brief-welcome-390.png`, fullPage: true });
   });
 });

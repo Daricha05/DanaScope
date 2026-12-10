@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   // (bouton « Précédent ») : désactivé. Les erreurs restent affichées en surimpression.
   devIndicators: false,
 
+  async headers() {
+    return [
+      // Le jeton du lien client ne doit jamais fuiter vers un autre site (ARCHITECTURE.md §8).
+      { source: "/b/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/b/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
+  },
+
   webpack(config, { dev }) {
     if (dev) {
       // Les captures et rapports Playwright écrits pendant les tests ne doivent pas
