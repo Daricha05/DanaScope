@@ -10,7 +10,7 @@ import { fr } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useBriefStore, useBriefStoreApi } from "./BriefStoreProvider";
-import { fieldIds, Notice } from "./fields";
+import { fieldIds } from "./fields";
 import { iconByName } from "./icons";
 import { STEP_GROUPS } from "./steps";
 import { isMobileViewport, useGoToStep } from "./useBriefNav";
@@ -93,10 +93,6 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
 
   const onContinue = () => {
     const { data, completeStep, setErrors, setGroup } = api.getState();
-    if (!groups) {
-      goTo(stepIndex + 1);
-      return;
-    }
     const mobile = isMobileViewport();
 
     // Mobile : « Continuer » valide seulement la partie affichée.
@@ -160,7 +156,7 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
         </div>
       </div>
 
-      {groups && total > 1 && activeGroup ? (
+      {total > 1 && activeGroup ? (
         <div
           className="mt-4 grid gap-2 px-5 sm:hidden"
           aria-label={fr.step.partsLabel}
@@ -193,55 +189,46 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
         </div>
       ) : null}
 
-      {groups ? (
-        <form
-          ref={formRef}
-          key={`${step.key}-${active}`}
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            onContinue();
-          }}
-          className="animate-step-in px-5 pt-2 sm:px-8 sm:pt-4"
-        >
-          {step.groups.map((group, i) => {
-            const Group = groups[i];
-            if (!Group) return null;
-            return (
-              <section
-                key={group.title}
-                aria-labelledby={`group-${step.key}-${i}`}
-                className={cn(
-                  "grid grid-cols-1 gap-[18px] border-t border-dashed border-line py-[22px] first:border-t-0",
-                  i !== active && "max-sm:hidden",
-                  "max-sm:border-t-0",
-                )}
-              >
-                <div className="grid gap-1">
-                  <h2
-                    id={`group-${step.key}-${i}`}
-                    className={cn(
-                      "text-lg font-bold tracking-tight",
-                      total > 1 && "max-sm:sr-only",
-                    )}
-                  >
-                    {group.title}
-                  </h2>
-                  {group.description ? (
-                    <p className="text-sm text-ink-2">{group.description}</p>
-                  ) : null}
-                </div>
-                <Group />
-              </section>
-            );
-          })}
-          <button type="submit" hidden tabIndex={-1} />
-        </form>
-      ) : (
-        <div className="px-5 py-6 sm:px-8">
-          <Notice title={fr.step.upcoming}>{fr.step.upcomingDetail}</Notice>
-        </div>
-      )}
+      <form
+        ref={formRef}
+        key={`${step.key}-${active}`}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          onContinue();
+        }}
+        className="animate-step-in px-5 pt-2 sm:px-8 sm:pt-4"
+      >
+        {step.groups.map((group, i) => {
+          const Group = groups[i];
+          if (!Group) return null;
+          return (
+            <section
+              key={group.title}
+              aria-labelledby={`group-${step.key}-${i}`}
+              className={cn(
+                "grid grid-cols-1 gap-[18px] border-t border-dashed border-line py-[22px] first:border-t-0",
+                i !== active && "max-sm:hidden",
+                "max-sm:border-t-0",
+              )}
+            >
+              <div className="grid gap-1">
+                <h2
+                  id={`group-${step.key}-${i}`}
+                  className={cn("text-lg font-bold tracking-tight", total > 1 && "max-sm:sr-only")}
+                >
+                  {group.title}
+                </h2>
+                {group.description ? (
+                  <p className="text-sm text-ink-2">{group.description}</p>
+                ) : null}
+              </div>
+              <Group />
+            </section>
+          );
+        })}
+        <button type="submit" hidden tabIndex={-1} />
+      </form>
 
       <div
         className={cn(
@@ -257,10 +244,8 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
         >
           <ArrowLeft aria-hidden /> <span className="max-[399px]:sr-only">{fr.step.previous}</span>
         </Button>
-        <Button onClick={onContinue} disabled={!groups && isLastStep} className="max-sm:flex-1">
-          {!groups ? (
-            fr.step.next
-          ) : active < total - 1 ? (
+        <Button onClick={onContinue} className="max-sm:flex-1">
+          {active < total - 1 ? (
             <>
               <span className="sm:hidden">{fr.step.continue}</span>
               <span className="max-sm:hidden">{continueLabel}</span>

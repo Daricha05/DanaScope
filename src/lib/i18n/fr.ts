@@ -82,9 +82,6 @@ export const fr = {
       n > 1
         ? `${n} informations à compléter avant de continuer`
         : "Une information à compléter avant de continuer",
-    upcoming: "Cette étape sera disponible prochainement.",
-    upcomingDetail: "Vous pouvez passer à la suite ou revenir aux étapes précédentes.",
-    next: "Étape suivante",
   },
 
   count: (n: number, one: string, many: string) => `${n} ${plural(n, one, many)}`,

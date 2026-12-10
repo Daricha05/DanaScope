@@ -130,6 +130,18 @@ describe("normalize", () => {
       });
       expect(normalize(data).credibility.details).toEqual({ lab: { text: "Analyses", files: [] } });
     });
+
+    it("complète un détail partiel (un seul champ écrit par l'interface)", () => {
+      const data = empty((d) => {
+        d.credibility.selected = ["lab", "awards"];
+        // Écriture par chemin : `credibility.details.lab.files` crée { files } seul.
+        d.credibility.details = { lab: { files: ["f1"] }, awards: { text: "Prix" } } as never;
+      });
+      expect(normalize(data).credibility.details).toEqual({
+        lab: { text: "", files: ["f1"] },
+        awards: { text: "Prix", files: [] },
+      });
+    });
   });
 
   describe("6. style principal", () => {

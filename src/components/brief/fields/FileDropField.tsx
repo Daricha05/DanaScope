@@ -60,7 +60,12 @@ export function FileDropField({
   const [pending, setPending] = useState<Pending[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [chosenCategory, setChosenCategory] = useState(categories?.[0]?.code ?? category);
+  const [pickedCategory, setChosenCategory] = useState(categories?.[0]?.code ?? category);
+  // La liste peut changer (types cochés à l'étape 7) : le choix doit en faire partie.
+  const chosenCategory =
+    categories && !categories.some((c) => c.code === pickedCategory)
+      ? (categories[0]?.code ?? category)
+      : pickedCategory;
 
   const fileIds = single ? (value ? [value as string] : []) : ((value as string[] | null) ?? []);
   const allFiles = Object.values(filesById);

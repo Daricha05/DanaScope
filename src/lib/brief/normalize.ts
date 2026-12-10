@@ -41,11 +41,17 @@ export function normalize(data: BriefData): BriefData {
     d = setIn(d, "budget.range", "");
   }
 
-  // 5. Détails de crédibilité : seulement pour les éléments cochés.
+  // 5. Détails de crédibilité : seulement pour les éléments cochés. Chaque détail est
+  // complet ({ text, files }) même si l'interface n'en a écrit qu'un champ.
   const selected = new Set<string>(d.credibility.selected);
   const details = d.credibility.details;
-  if (Object.keys(details).some((code) => !selected.has(code))) {
-    const kept = Object.fromEntries(Object.entries(details).filter(([code]) => selected.has(code)));
+  const entries = Object.entries(details) as [string, Partial<{ text: string; files: string[] }>][];
+  if (entries.some(([code, v]) => !selected.has(code) || v.text === undefined || !v.files)) {
+    const kept = Object.fromEntries(
+      entries
+        .filter(([code]) => selected.has(code))
+        .map(([code, v]) => [code, { text: v.text ?? "", files: v.files ?? [] }]),
+    );
     d = setIn(d, "credibility.details", kept);
   }
 

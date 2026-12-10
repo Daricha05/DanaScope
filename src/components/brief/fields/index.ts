@@ -10,6 +10,7 @@ export { MultiField } from "./MultiField";
 export { Notice } from "./Notice";
 export { Reveal } from "./Reveal";
 export { SelectField } from "./SelectField";
+export { StyleCardsField } from "./StyleCardsField";
 export { TagsField } from "./TagsField";
 export { TextAreaField } from "./TextAreaField";
 export { TextField } from "./TextField";
