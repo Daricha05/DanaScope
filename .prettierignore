@@ -1,0 +1,9 @@
+docs/
+pnpm-lock.yaml
+.next/
+coverage/
+playwright-report/
+test-results/
+*.zip
+CLAUDE.md
+.vscode/

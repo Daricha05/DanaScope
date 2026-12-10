@@ -1,0 +1,109 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## BriefSite
+
+**État actuel : M0 (socle technique) réalisé, en attente de validation.** Prochain jalon : M1 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+
+Particularités de l'environnement local (écarts assumés par rapport aux docs) :
+
+- **MinIO** : les images `minio/*` ne sont plus publiées sur Docker Hub ; `docker-compose.yml` utilise `cgr.dev/chainguard/minio` et `cgr.dev/chainguard/minio-client` (sans shell : le bucket est créé via `MC_HOST_local`).
+- **Port PostgreSQL** configurable par `POSTGRES_PORT` (5432 par défaut) ; sur ce poste, 5432 est pris par un autre projet, d'où `5433` dans `.env`.
+- **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
+- Docker Desktop doit être démarré avant `pnpm db:up`.
+
+Outil web full stack permettant aux clients d'une agence web de remplir eux-mêmes le brief de leur futur site vitrine (12 étapes), et à l'agence de recevoir, consulter et exporter ces briefs.
+
+Un prototype fonctionnel (sans backend) existe : `docs/prototype/briefsite-prototype.html`. Il fait référence pour l'UX, les textes et la logique. Ouvre-le dans un navigateur pour voir le comportement attendu. Ne copie pas son code tel quel : il est minifié et monolithique. En cas de différence entre le prototype et `docs/`, ce sont les docs qui font foi (par exemple les limites de fichiers).
+
+## Documents à lire
+
+Lis le document concerné **avant** de commencer un jalon :
+
+| Fichier                 | Contenu                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/PRD.md`           | Besoin, utilisateurs, fonctionnalités, hors périmètre                                                                           |
+| `docs/QUESTIONNAIRE.md` | Les 12 étapes : chaque champ, sa clé, son type, ses options, ses conditions d'affichage et de validation. **Source de vérité.** |
+| `docs/DATA_MODEL.md`    | Schéma Prisma, type `BriefData`, format d'export JSON                                                                           |
+| `docs/ARCHITECTURE.md`  | Arborescence, routes, API, sauvegarde auto, fichiers, sécurité                                                                  |
+| `docs/DESIGN_SYSTEM.md` | Couleurs, typo, composants, responsive, micro-interactions                                                                      |
+| `docs/ROADMAP.md`       | Jalons M0 → M9 (+ M10 optionnel), critères d'acceptation                                                                        |
+| `docs/PROMPTS.md`       | Prompt prêt à l'emploi pour chaque jalon                                                                                        |
+
+## Stack
+
+- **Next.js 15** (App Router, React 19, Server Components par défaut), **TypeScript strict**
+- **Tailwind CSS v4** + **shadcn/ui** (Radix) + **lucide-react**
+- **Prisma** + **PostgreSQL 16**
+- **Zod** : schémas partagés client/serveur, une seule source pour la validation
+- **Zustand** : état central du questionnaire côté client
+- **Auth.js v5** (credentials) pour l'espace admin uniquement ; les clients accèdent par lien à jeton
+- Stockage fichiers **compatible S3** (MinIO en local, Cloudflare R2 ou S3 en prod), envoi direct par URL présignée
+- Emails : **Resend** (ou SMTP via Nodemailer, configurable)
+- Tests : **Vitest** (logique métier), **Playwright** (parcours complet)
+- Gestionnaire de paquets : **pnpm**
+
+## Commandes
+
+```bash
+pnpm dev            # serveur de dev
+pnpm build          # build production
+pnpm typecheck      # tsc --noEmit
+pnpm lint           # eslint
+pnpm test           # vitest run
+pnpm test:e2e       # playwright
+pnpm db:up          # docker compose up -d (postgres + minio)
+pnpm db:migrate     # prisma migrate dev
+pnpm db:seed        # admin par défaut + 1 brief de démo
+pnpm db:studio      # prisma studio
+
+# Lancer un seul test
+pnpm vitest run tests/unit/conditions.test.ts   # un fichier
+pnpm vitest run -t "nom du test"                # par nom
+pnpm playwright test tests/e2e/xxx.spec.ts      # un parcours e2e
+```
+
+## Architecture en bref
+
+Lire `docs/ARCHITECTURE.md` pour le détail ; points qui traversent plusieurs fichiers :
+
+- **Réponses = un seul document JSON** (`Brief.data`, `jsonb`, typé `BriefData`). Les fichiers sont des lignes `BriefFile` ; `data` ne contient que leurs ids. Les colonnes de liste (`companyName`, `progress`, contact…) sont **dénormalisées à chaque sauvegarde** (`docs/DATA_MODEL.md` §5). `data.schema_version` + `migrate.ts` gèrent l'évolution de forme.
+- **`conditions.ts` → `visible(path, data)`** est utilisé à la fois par l'UI (affichage) et par les `stepSchemas` (validation) : un champ masqué n'est jamais exigé. Ne jamais dupliquer une condition ailleurs.
+- **Deux schémas Zod** : `briefDataDraftSchema` (tolérant, pour la sauvegarde auto) et `stepSchemas[key]` (strict, par étape, pour la navigation et la soumission).
+- **Flux client** : store Zustand par brief (créé dans `BriefProvider` depuis les données serveur) → `set(path, value)` → `normalize` → `useAutosave` (debounce 1,5 s, copie `localStorage`, reprise réseau) → `PATCH /api/b/{token}` avec **verrou optimiste par `version`** (409 `VERSION_CONFLICT`) ; un brief non `DRAFT` renvoie 409 `BRIEF_LOCKED`.
+- **Fichiers** : demande d'URL présignée → PUT direct navigateur → S3 → confirmation serveur (`HeadObject`) qui passe le `BriefFile` de `PENDING` à `UPLOADED`. Le serveur ne fait jamais transiter le contenu.
+- **Soumission** : valide toutes les `stepSchemas` (422 `INCOMPLETE` sinon), passe en `SUBMITTED`, emails via `after()`. Ensuite `/b/{token}/*` est en lecture seule.
+- **Admin** : Server Components + Server Actions ; le résumé de la fiche réutilise `summary.ts`, comme le récapitulatif client.
+- **Tout accès BDD dans `src/server/`** : prévu pour pouvoir ajouter plus tard un filtre multi-agences à un seul endroit.
+- Tous les textes d'interface passent par `src/lib/i18n/fr.ts`.
+
+## Règles de travail
+
+1. **Un jalon à la fois.** À la fin de chaque jalon : lance `pnpm typecheck && pnpm lint && pnpm test`, résume ce qui a été fait, liste les écarts éventuels par rapport aux docs, puis **arrête-toi et attends la validation** avant le jalon suivant.
+2. **`docs/QUESTIONNAIRE.md` fait foi** pour les libellés, les codes d'options, les champs obligatoires et les conditions. Si quelque chose y est ambigu ou contradictoire, pose la question au lieu de deviner.
+3. **La logique métier vit dans `src/lib/brief/`** (schémas, conditions, normalisation, export, résumé). C'est du TypeScript pur, testé unitairement, sans dépendance à React ni à Next. Les composants l'appellent, ils ne la dupliquent pas.
+4. **Une seule validation** : les schémas Zod par étape servent à la fois dans le navigateur (messages d'erreur) et dans l'API (refus des données invalides à la soumission).
+5. **Texte de l'interface en français**, code et noms techniques en anglais. Les messages d'erreur sont courts, polis et disent quoi faire.
+6. **Pas de nouvelle dépendance sans justification** dans le résumé du jalon.
+7. **Poste de développement sous Windows** : les scripts npm doivent fonctionner sous PowerShell (utiliser `rimraf` et `cross-env`, jamais `rm -rf` ni `VAR=x cmd`).
+8. **Ne jamais committer `.env`**. Toute nouvelle variable d'environnement va dans `.env.example`, avec un commentaire.
+9. **Connexions lentes (3G)** : pages légères, images compressées dans le navigateur avant l'envoi, sauvegarde résistante aux coupures réseau.
+10. Commits petits et explicites, en anglais, format conventional commits (`feat:`, `fix:`, `chore:`…).
+
+## Conventions de code
+
+- Server Components par défaut ; `"use client"` uniquement pour l'interactivité (champs, store, navigation du formulaire).
+- Accès BDD uniquement côté serveur, via `src/server/` (jamais dans un composant client).
+- Route handlers (`app/api/...`) pour l'API publique du questionnaire (sauvegarde auto en `fetch`), Server Actions pour les formulaires de l'admin.
+- Toute entrée réseau est validée par Zod côté serveur. Toute réponse d'erreur suit `{ error: { code, message } }`.
+- Composants de champ génériques et liés au store par un chemin (`path="company.city"`), comme dans le prototype.
+- Accessibilité : `label` lié à chaque champ, `aria-invalid` et `aria-describedby` sur les erreurs, focus visible, cibles tactiles d'au moins 44 px, navigation complète au clavier.
+- Pas de `any` implicite. Un `any` explicite doit être justifié par un commentaire.
+
+## Glossaire
+
+- **Brief** : l'ensemble des réponses d'un client pour un projet de site.
+- **Lien client** : `/b/{token}`, l'URL unique envoyée au client ; elle sert aussi à reprendre plus tard.
+- **Étape** : une des 12 sections ; **partie** : sous-groupe d'une étape, affiché seul sur mobile.
+- **Référence** : identifiant lisible du brief, `BS-AAAAMMJJ-XXXX`.

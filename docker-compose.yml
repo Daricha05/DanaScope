@@ -1,0 +1,53 @@
+# Services locaux : PostgreSQL 16 + MinIO (stockage compatible S3).
+# Les valeurs sont lues dans .env (interpolation Docker Compose), avec des valeurs par défaut
+# identiques à .env.example.
+name: briefsite
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-briefsite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-briefsite}
+      POSTGRES_DB: ${POSTGRES_DB:-briefsite}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-briefsite} -d ${POSTGRES_DB:-briefsite}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Les images officielles minio/* ne sont plus publiées sur Docker Hub :
+  # on utilise les images Chainguard (sans shell, utilisateur non root).
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    user: root # le volume nommé est créé en root
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minio12345}
+    ports:
+      - "9000:9000" # API S3
+      - "9001:9001" # console web
+    volumes:
+      - minio-data:/data
+
+  # Crée le bucket S3_BUCKET puis s'arrête. Relancé automatiquement tant que MinIO n'est pas prêt.
+  createbucket:
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_local: http://${S3_ACCESS_KEY_ID:-minio}:${S3_SECRET_ACCESS_KEY:-minio12345}@minio:9000
+      MC_CONFIG_DIR: /tmp/.mc
+    command: ["mb", "--ignore-existing", "local/${S3_BUCKET:-briefsite}"]
+    restart: on-failure
+
+volumes:
+  postgres-data:
+  minio-data:

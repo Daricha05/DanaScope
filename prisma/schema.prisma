@@ -1,0 +1,12 @@
+// Schéma Prisma de BriefSite.
+// M0 : schéma vide. Les modèles (User, Brief, BriefFile, BriefEvent, BriefNote, RateLimit)
+// arrivent au jalon M5, selon docs/DATA_MODEL.md §3.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
