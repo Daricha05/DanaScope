@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
           "**/tests/**",
           "**/test-results/**",
           "**/playwright-report/**",
+          "**/.storage/**",
         ],
       };
     }

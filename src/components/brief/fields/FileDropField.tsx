@@ -9,11 +9,12 @@ import { cn } from "@/lib/utils";
 import type { UploadedFile } from "@/stores/briefStore";
 import { useBriefStore, useBriefStoreApi } from "../BriefStoreProvider";
 import { type BaseFieldProps, FieldShell, useField } from "./Field";
-import { checkFile, fakeUploader, formatBytes, UPLOAD_LIMITS, type Uploader } from "./uploader";
+import { checkFile, fileProblemMessage, shouldCompress } from "@/lib/brief/files";
+import { fakeUploader, formatBytes, UploadError, type Uploader } from "./uploader";
 
 const UploaderContext = createContext<Uploader>(fakeUploader);
 
-/** Remplace l'uploader (M6 : envoi S3 présigné). Par défaut : `fakeUploader`. */
+/** Uploader du questionnaire (envoi présigné) ; par défaut `fakeUploader` (/dev/fields). */
 export const UploaderProvider = UploaderContext.Provider;
 
 interface Pending {
@@ -52,6 +53,7 @@ export function FileDropField({
   showQuota = false,
 }: FileDropFieldProps) {
   const uploader = useContext(UploaderContext);
+  const limits = uploader.limits;
   const storeApi = useBriefStoreApi();
   const { value, error, ids } = useField<string[] | string | null>(path);
   const filesById = useBriefStore((s) => s.files);
@@ -84,42 +86,49 @@ export function FileDropField({
     const { set, removeFile } = storeApi.getState();
     set(path, single ? null : currentIds().filter((x) => x !== id));
     removeFile(id);
-    await uploader.remove(id);
+    try {
+      await uploader.remove(id);
+    } catch {
+      // Déjà retiré des réponses : le nettoyage du stockage s'en chargera.
+    }
   };
 
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list).slice(0, single ? 1 : undefined);
     const errors: string[] = [];
+    const fileCategory = categories ? chosenCategory : category;
     let total = totalBytes;
     for (const file of files) {
-      const problem = checkFile(file, total);
+      // Une photo compressible est revérifiée après compression (par l'uploader).
+      const compressible = shouldCompress(file, fileCategory);
+      const problem = checkFile(file, total, limits, { skipSize: compressible });
       if (problem) {
-        errors.push(problem);
+        errors.push(fileProblemMessage(problem));
         continue;
       }
-      total += file.size;
-      void send(file);
+      if (!compressible) total += file.size;
+      void send(file, fileCategory);
     }
     setProblems(errors);
   };
 
-  const send = async (file: File) => {
+  const send = async (file: File, fileCategory: string) => {
     const key = `${file.name}-${file.size}-${Math.random()}`;
-    const fileCategory = categories ? chosenCategory : category;
     setPending((p) => [...p, { key, name: file.name, progress: 0 }]);
     try {
       const result = await uploader.upload({
         file,
         field: path,
         category: fileCategory,
+        usedBytes: Object.values(storeApi.getState().files).reduce((sum, f) => sum + f.size, 0),
         onProgress: (progress) =>
           setPending((p) => p.map((x) => (x.key === key ? { ...x, progress } : x))),
       });
       const uploaded: UploadedFile = {
         id: result.id,
-        name: file.name,
-        size: file.size,
-        mimeType: file.type,
+        name: result.name,
+        size: result.size,
+        mimeType: result.mimeType,
         category: fileCategory,
         previewUrl: result.previewUrl,
       };
@@ -128,11 +137,12 @@ export function FileDropField({
       addFile(uploaded);
       set(path, single ? uploaded.id : [...previous, uploaded.id]);
       if (single) for (const old of previous) void remove(old);
-    } catch {
-      setProblems((p) => [
-        ...p,
-        `L'envoi de « ${file.name} » a échoué. Vérifiez votre connexion et réessayez.`,
-      ]);
+    } catch (error) {
+      const message =
+        error instanceof UploadError && error.message
+          ? error.message
+          : `L'envoi de « ${file.name} » a échoué. Vérifiez votre connexion et réessayez.`;
+      setProblems((p) => [...p, message]);
     } finally {
       setPending((p) => p.filter((x) => x.key !== key));
     }
@@ -194,8 +204,8 @@ export function FileDropField({
               </Button>
             </p>
             <p id={statusId} className="text-[13px] text-ink-2">
-              {formatBytes(UPLOAD_LIMITS.fileBytes)} par fichier (
-              {formatBytes(UPLOAD_LIMITS.videoBytes)} pour une vidéo)
+              {formatBytes(limits.fileBytes)} par fichier (
+              {formatBytes(limits.videoBytes)} pour une vidéo)
             </p>
             <input
               ref={inputRef}
@@ -283,13 +293,13 @@ export function FileDropField({
           <div className="grid gap-1.5 text-[13px] text-ink-2">
             <span>
               {allFiles.length} fichier{allFiles.length > 1 ? "s" : ""} dans votre brief ·{" "}
-              {formatBytes(totalBytes)} sur {formatBytes(UPLOAD_LIMITS.totalBytes)}
+              {formatBytes(totalBytes)} sur {formatBytes(limits.totalBytes)}
             </span>
             <span className="h-1.5 overflow-hidden rounded-full bg-soft" aria-hidden>
               <span
                 className="block h-full rounded-full bg-primary"
                 style={{
-                  width: `${Math.min(100, (totalBytes / UPLOAD_LIMITS.totalBytes) * 100)}%`,
+                  width: `${Math.min(100, (totalBytes / limits.totalBytes) * 100)}%`,
                 }}
               />
             </span>

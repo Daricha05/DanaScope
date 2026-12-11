@@ -174,6 +174,9 @@ export const fr = {
     INVALID_EMAIL: "Indiquez une adresse email valide (ex. nom@domaine.com).",
     RATE_LIMITED: "Trop de demandes. Réessayez dans quelques instants.",
     EMAIL_FAILED: "L'email n'a pas pu être envoyé. Réessayez plus tard.",
+    FILE_REJECTED: "Ce fichier ne peut pas être ajouté.",
+    UPLOAD_INCOMPLETE: "L'envoi du fichier n'est pas terminé. Réessayez.",
+    UNAUTHORIZED: "Accès refusé.",
     SERVER_ERROR: "Une erreur est survenue. Réessayez dans quelques instants.",
   },
 

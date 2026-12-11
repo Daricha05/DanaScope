@@ -41,6 +41,9 @@ export type ApiErrorCode =
   | "INVALID_EMAIL"
   | "RATE_LIMITED"
   | "EMAIL_FAILED"
+  | "FILE_REJECTED"
+  | "UPLOAD_INCOMPLETE"
+  | "UNAUTHORIZED"
   | "SERVER_ERROR";
 
 /** Format de toutes les réponses d'erreur. */
@@ -57,4 +60,32 @@ export interface IncompleteError {
 
 export interface SubmitResponse {
   submittedAt: string;
+}
+
+/** POST /api/b/{token}/files : demande d'URL d'envoi présignée. */
+export const uploadRequestSchema = z.object({
+  field: z.string().max(120),
+  category: z.string().max(40),
+  name: z.string().min(1).max(255),
+  mimeType: z.string().max(120),
+  size: z.number().int().positive(),
+});
+export type UploadRequestBody = z.infer<typeof uploadRequestSchema>;
+
+export interface UploadTicket {
+  fileId: string;
+  uploadUrl: string;
+  headers: Record<string, string>;
+}
+
+/** Fichier confirmé (PATCH /api/b/{token}/files/{fileId}). */
+export interface FileResponse {
+  file: {
+    id: string;
+    name: string;
+    size: number;
+    mimeType: string;
+    category: string;
+    previewUrl?: string;
+  };
 }

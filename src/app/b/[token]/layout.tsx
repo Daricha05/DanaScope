@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BriefAutosave } from "@/components/brief/BriefAutosave";
 import { BriefStoreProvider } from "@/components/brief/BriefStoreProvider";
+import { BriefUploads } from "@/components/brief/BriefUploads";
 import { openBrief } from "@/server/briefs";
+import { listClientFiles, uploadLimits } from "@/server/files";
 
 export const metadata: Metadata = {
   title: { template: "%s · BriefSite", default: "Votre brief · BriefSite" },
@@ -25,6 +27,7 @@ export default async function BriefLayout({
   const { token } = await params;
   const brief = await openBrief(token);
   if (!brief) notFound();
+  const files = await listClientFiles(token);
 
   return (
     <BriefStoreProvider
@@ -36,8 +39,11 @@ export default async function BriefLayout({
       submittedAt={brief.submittedAt}
       completedSteps={brief.completedSteps}
       currentStep={brief.currentStep}
+      files={Object.fromEntries(files.map((f) => [f.id, f]))}
     >
-      <BriefAutosave updatedAt={brief.updatedAt}>{children}</BriefAutosave>
+      <BriefUploads token={brief.token} limits={uploadLimits()}>
+        <BriefAutosave updatedAt={brief.updatedAt}>{children}</BriefAutosave>
+      </BriefUploads>
     </BriefStoreProvider>
   );
 }

@@ -49,3 +49,6 @@ next-env.d.ts
 
 # Captures Playwright (régénérées par pnpm test:e2e)
 /tests/e2e/__screenshots__/
+
+# fichiers du pilote de stockage local (dev)
+/.storage/

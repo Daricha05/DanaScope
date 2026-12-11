@@ -1,7 +1,9 @@
 // Module serveur uniquement : réponses des route handlers de l'API publique.
 import { NextResponse } from "next/server";
 import type { ApiError, ApiErrorCode } from "@/lib/api/brief";
+import { fileProblemMessage } from "@/lib/brief/files";
 import { fr } from "@/lib/i18n/fr";
+import type { FileError } from "./files";
 import { LIMITS, rateLimit } from "./rateLimit";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -14,6 +16,9 @@ const STATUS: Record<ApiErrorCode, number> = {
   INVALID_EMAIL: 422,
   RATE_LIMITED: 429,
   EMAIL_FAILED: 502,
+  FILE_REJECTED: 422,
+  UPLOAD_INCOMPLETE: 409,
+  UNAUTHORIZED: 401,
   SERVER_ERROR: 500,
 };
 
@@ -22,9 +27,10 @@ export function apiError(
   code: ApiErrorCode,
   extra: Omit<ApiError, "error"> = {},
   headers?: HeadersInit,
+  message: string = fr.api[code],
 ): NextResponse<ApiError> {
   return NextResponse.json(
-    { error: { code, message: fr.api[code] }, ...extra },
+    { error: { code, message }, ...extra },
     { status: STATUS[code], headers: { "Cache-Control": "no-store", ...headers } },
   );
 }
@@ -68,4 +74,18 @@ export function withErrors<A extends unknown[]>(
       return apiError("SERVER_ERROR");
     }
   };
+}
+
+/** Réponse d'erreur d'une opération sur un fichier (message précis si le fichier est refusé). */
+export function fileError(result: FileError): NextResponse<ApiError> {
+  if (result.code === "FILE_REJECTED") {
+    return apiError("FILE_REJECTED", {}, undefined, fileProblemMessage(result.problem));
+  }
+  return apiError(result.code);
+}
+
+/** Limite par jeton des opérations sur les fichiers ; réponse 429 si dépassée. */
+export async function limitFiles(token: string): Promise<NextResponse<ApiError> | null> {
+  const { ok, retryAfter } = await rateLimit(`files:${token}`, LIMITS.files.limit, LIMITS.files.window);
+  return ok ? null : apiError("RATE_LIMITED", {}, { "Retry-After": String(retryAfter) });
 }
