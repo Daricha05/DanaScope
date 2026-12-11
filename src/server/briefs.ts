@@ -6,9 +6,10 @@ import { emptyBriefData } from "@/lib/brief/defaults";
 import { denormalize } from "@/lib/brief/denormalize";
 import { migrateBriefData } from "@/lib/brief/migrate";
 import { normalize } from "@/lib/brief/normalize";
-import { briefDataDraftSchema } from "@/lib/brief/schema";
+import type { ExportBriefInput } from "@/lib/brief/export";
+import { briefDataDraftSchema, validateAll } from "@/lib/brief/schema";
 import { STEP_KEYS } from "@/lib/brief/steps";
-import type { BriefData, BriefStatus, StepKey } from "@/lib/brief/types";
+import type { BriefData, BriefFileInfo, BriefStatus, StepKey } from "@/lib/brief/types";
 import { db } from "./db";
 
 /** État d'un brief tel que le questionnaire le reçoit (jamais l'id interne). */
@@ -22,6 +23,8 @@ export interface ClientBrief {
   /** Index (0-11) de la dernière étape ouverte. */
   currentStep: number;
   updatedAt: string;
+  /** Date d'envoi (ISO), `null` tant que le brief est un brouillon. */
+  submittedAt: string | null;
 }
 
 /** Jetons acceptés : alphabet URL-safe (nanoid), le jeton de démo compris. */
@@ -38,6 +41,7 @@ const clientSelect = {
   completedSteps: true,
   currentStep: true,
   updatedAt: true,
+  submittedAt: true,
 } satisfies Prisma.BriefSelect;
 
 function toClientBrief(row: Prisma.BriefGetPayload<{ select: typeof clientSelect }>): ClientBrief {
@@ -51,6 +55,7 @@ function toClientBrief(row: Prisma.BriefGetPayload<{ select: typeof clientSelect
     completedSteps: row.completedSteps.filter(isStepKey),
     currentStep: row.currentStep,
     updatedAt: row.updatedAt.toISOString(),
+    submittedAt: row.submittedAt?.toISOString() ?? null,
   };
 }
 
@@ -153,6 +158,91 @@ export async function saveBrief(token: string, input: SaveRequest): Promise<Save
     if (!saved) return { ok: false, code: "NOT_FOUND" };
     return { ok: true, version: saved.version, savedAt: saved.updatedAt.toISOString() };
   }, TRANSACTION_OPTIONS);
+}
+
+// ---------------------------------------------------------------------------
+// Envoi (ARCHITECTURE.md §6)
+// ---------------------------------------------------------------------------
+
+export type SubmitResult =
+  | { ok: true; submittedAt: string }
+  | Exclude<SaveResult, { ok: true }>
+  | { ok: false; code: "INCOMPLETE"; steps: { key: StepKey; count: number }[] };
+
+/**
+ * Enregistre l'état reçu (même procédure que la sauvegarde), vérifie les 12 étapes puis
+ * passe le brief en SUBMITTED (événement SUBMITTED). Ensuite, le brief est en lecture seule.
+ */
+export async function submitBrief(token: string, input: SaveRequest): Promise<SubmitResult> {
+  const saved = await saveBrief(token, input);
+  if (!saved.ok) return saved;
+
+  const brief = await db.brief.findUniqueOrThrow({
+    where: { token },
+    select: { id: true, data: true },
+  });
+  const data = migrateBriefData(brief.data);
+  const invalid = validateAll(data);
+  const steps = STEP_KEYS.filter((key) => invalid[key]).map((key) => ({
+    key,
+    count: Object.keys(invalid[key] ?? {}).length,
+  }));
+  if (steps.length > 0) return { ok: false, code: "INCOMPLETE", steps };
+
+  const submittedAt = new Date();
+  return db.$transaction(async (tx): Promise<SubmitResult> => {
+    const { count } = await tx.brief.updateMany({
+      where: { id: brief.id, status: "DRAFT", version: saved.version },
+      data: {
+        status: "SUBMITTED",
+        submittedAt,
+        completedSteps: [...STEP_KEYS],
+        progress: 100,
+        version: { increment: 1 },
+        lastActivityAt: submittedAt,
+      },
+    });
+    if (count === 0) {
+      const current = await tx.brief.findUnique({
+        where: { id: brief.id },
+        select: { version: true, status: true },
+      });
+      if (!current) return { ok: false, code: "NOT_FOUND" };
+      if (current.status !== "DRAFT") return { ok: false, code: "BRIEF_LOCKED" };
+      return { ok: false, code: "VERSION_CONFLICT", version: current.version };
+    }
+    await tx.briefEvent.create({ data: { briefId: brief.id, type: "SUBMITTED" } });
+    return { ok: true, submittedAt: submittedAt.toISOString() };
+  }, TRANSACTION_OPTIONS);
+}
+
+// ---------------------------------------------------------------------------
+// Export JSON (DATA_MODEL.md §4)
+// ---------------------------------------------------------------------------
+
+/** Brief et fichiers envoyés, prêts pour `buildExport`. */
+export async function getBriefForExport(
+  token: string,
+): Promise<{ brief: ExportBriefInput; files: BriefFileInfo[] } | null> {
+  if (!TOKEN_PATTERN.test(token)) return null;
+  const row = await db.brief.findUnique({
+    where: { token },
+    select: {
+      reference: true,
+      status: true,
+      data: true,
+      createdAt: true,
+      updatedAt: true,
+      submittedAt: true,
+      files: {
+        where: { status: "UPLOADED", deletedAt: null },
+        select: { id: true, originalName: true, mimeType: true, sizeBytes: true, category: true },
+      },
+    },
+  });
+  if (!row) return null;
+  const { files, ...brief } = row;
+  return { brief: { ...brief, data: migrateBriefData(brief.data) }, files };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { fr } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
@@ -23,14 +24,13 @@ export function ProgressTrack({ percent, className }: { percent: number; classNa
 
 /** Bande sous l'en-tête : « Étape 3 sur 12 · Titre » et « ≈ 14 min restantes · 25 % ». */
 export function ProgressBand({
-  stepNumber,
-  total,
+  label,
   title,
   minutes,
   percent,
 }: {
-  stepNumber: number;
-  total: number;
+  /** « Étape N sur 12 » ou « Récapitulatif ». */
+  label: ReactNode;
   title: string;
   minutes: number;
   percent: number;
@@ -40,7 +40,7 @@ export function ProgressBand({
       <div className="mx-auto grid max-w-[1360px] gap-2 px-4 py-2.5 sm:px-6">
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="min-w-0 truncate">
-            <b className="font-semibold">{fr.shell.stepLabel(stepNumber)}</b> sur {total}
+            {label}
             <span className="hidden text-ink-2 sm:inline"> · {title}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-ink-2">

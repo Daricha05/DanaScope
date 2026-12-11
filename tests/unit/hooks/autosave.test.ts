@@ -221,6 +221,35 @@ describe("createAutosave", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("suspend attend la requête en cours et bloque les envois ; resume les relance", async () => {
+    let release: (r: Response) => void = () => {};
+    const t = setup();
+    t.fetch.mockImplementationOnce((url, init) => {
+      t.calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    });
+    t.edit("A");
+    t.autosave.flush();
+    let done = false;
+    const suspended = t.autosave.suspend().then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(false);
+    release(json(200, SAVED));
+    await suspended;
+    expect(t.store.getState().version).toBe(4);
+    t.edit("AB");
+    t.autosave.flush();
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
+    expect(t.calls).toHaveLength(1);
+    t.autosave.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.calls).toHaveLength(2);
+  });
+
   it("stop : plus aucun envoi", async () => {
     const t = setup();
     t.autosave.stop();

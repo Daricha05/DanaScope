@@ -91,6 +91,13 @@ export interface AutosaveController {
   beacon: () => void;
   /** Retour du réseau : nouvel essai immédiat. */
   online: () => void;
+  /**
+   * Met la sauvegarde en pause (envoi du brief) : attend la requête en cours. Le store
+   * porte alors la dernière version connue du serveur.
+   */
+  suspend: () => Promise<void>;
+  /** Reprend après `suspend` (envoi refusé) ; renvoie les modifications en attente. */
+  resume: () => void;
   stop: () => void;
 }
 
@@ -106,7 +113,9 @@ export function createAutosave(
   let inFlight = false;
   let attempt = 0;
   let stopped = false;
+  let suspended = false;
   let offlineSync = false;
+  let current: Promise<void> | null = null;
 
   const setSaveState = api.getState().setSaveState;
   const isDirty = () => revision !== savedRevision;
@@ -135,7 +144,14 @@ export function createAutosave(
 
   const schedule = (ms: number) => {
     clearTimeout(timer);
-    timer = setTimeout(() => void send(), ms);
+    timer = setTimeout(() => void run(), ms);
+  };
+
+  /** Lance un envoi en gardant sa promesse (attendue par `suspend`). */
+  const run = () => {
+    const promise = send();
+    current = promise;
+    return promise;
   };
 
   const retryLater = () => {
@@ -145,7 +161,7 @@ export function createAutosave(
 
   async function send(): Promise<void> {
     clearTimeout(timer);
-    if (stopped || inFlight || !isDirty()) return;
+    if (stopped || suspended || inFlight || !isDirty()) return;
     if (!env.isOnline()) {
       offlineSync = true;
       setSaveState("offline");
@@ -232,14 +248,14 @@ export function createAutosave(
 
   return {
     flush: () => {
-      if (attempt === 0) void send();
+      if (attempt === 0) void run();
     },
     hasPending: isDirty,
     markOfflineSync: () => {
       offlineSync = true;
     },
     beacon: () => {
-      if (stopped || !isDirty() || !env.sendBeacon) return;
+      if (stopped || suspended || !isDirty() || !env.sendBeacon) return;
       const payload = JSON.stringify(body());
       if (payload.length < KEEPALIVE_MAX_BYTES) {
         env.sendBeacon(url, new Blob([payload], { type: "application/json" }));
@@ -247,7 +263,17 @@ export function createAutosave(
     },
     online: () => {
       attempt = 0;
-      void send();
+      void run();
+    },
+    suspend: async () => {
+      suspended = true;
+      clearTimeout(timer);
+      await current;
+    },
+    resume: () => {
+      suspended = false;
+      attempt = 0;
+      if (isDirty()) schedule(0);
     },
     stop: () => {
       stopped = true;

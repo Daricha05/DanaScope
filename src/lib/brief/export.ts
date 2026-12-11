@@ -352,3 +352,16 @@ export const EXPORT_KEYS = [
   "submitted_at",
   "meta",
 ] as const satisfies readonly (keyof BriefExport)[];
+
+/** Nom du fichier exporté : `brief-<entreprise>-<référence>.json` (sans accents ni espaces). */
+export function exportFileName(reference: string, data: BriefData): string {
+  const company = (data.company.brand_name || data.company.legal_name)
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+  return `brief-${company ? `${company}-` : ""}${reference}.json`;
+}

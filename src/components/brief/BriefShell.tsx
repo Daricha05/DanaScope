@@ -20,11 +20,19 @@ import { useProgress } from "./useBriefNav";
  * ≥ 1280 px : étapes 248 · carte · aide 272 ; 1024-1279 : étapes 232 · carte ;
  * < 1024 : une colonne, étapes dans un tiroir ; < 640 : pied de carte fixé (géré par StepScreen).
  */
-export function BriefShell({ stepIndex, children }: { stepIndex: number; children: ReactNode }) {
+export function BriefShell({
+  stepIndex,
+  children,
+}: {
+  /** Index de l'étape affichée, ou `"recap"` pour le récapitulatif. */
+  stepIndex: number | "recap";
+  children: ReactNode;
+}) {
   const token = useBriefStore((s) => s.token);
-  const { statuses, percent, minutes } = useProgress(stepIndex);
+  const recap = stepIndex === "recap";
+  const { statuses, percent, minutes } = useProgress(recap ? undefined : stepIndex);
   const [drawer, setDrawer] = useState(false);
-  const step = STEPS[stepIndex]!;
+  const step = recap ? undefined : STEPS[stepIndex];
   const pauseHref = `/b/${token}/pause`;
 
   return (
@@ -54,9 +62,17 @@ export function BriefShell({ stepIndex, children }: { stepIndex: number; childre
         }
         below={
           <ProgressBand
-            stepNumber={step.number}
-            total={TOTAL_STEPS}
-            title={step.title}
+            label={
+              step ? (
+                <>
+                  <b className="font-semibold">{fr.shell.stepLabel(step.number)}</b> sur{" "}
+                  {TOTAL_STEPS}
+                </>
+              ) : (
+                <b className="font-semibold">{fr.recap.band}</b>
+              )
+            }
+            title={step?.title ?? fr.recap.eyebrow}
             minutes={minutes}
             percent={percent}
           />
@@ -72,7 +88,7 @@ export function BriefShell({ stepIndex, children }: { stepIndex: number; childre
         <main className="min-w-0">{children}</main>
         <aside className="hidden xl:block">
           <div className="sticky top-[140px]">
-            <HelpPanel help={step.help} />
+            <HelpPanel help={step?.help ?? fr.recap.help} />
           </div>
         </aside>
       </div>

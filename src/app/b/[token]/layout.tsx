@@ -33,6 +33,7 @@ export default async function BriefLayout({
       status={brief.status}
       data={brief.data}
       version={brief.version}
+      submittedAt={brief.submittedAt}
       completedSteps={brief.completedSteps}
       currentStep={brief.currentStep}
     >

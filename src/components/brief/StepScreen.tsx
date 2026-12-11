@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { validateGroup, validateStep } from "@/lib/brief/schema";
@@ -54,6 +55,7 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
   const api = useBriefStoreApi();
   const goTo = useGoToStep();
   const saveNow = useSaveNow();
+  const router = useRouter();
   const position = useBriefStore((s) => s.group);
   const hasErrors = useBriefStore((s) => Object.keys(s.errors).length > 0);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -64,12 +66,27 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
   const isLastStep = stepIndex === TOTAL_STEPS - 1;
   const Icon = iconByName(step.icon);
 
-  // Arrivée sur l'étape (lien, tiroir, bouton Retour du navigateur) : reprise + erreurs effacées.
+  // Arrivée sur l'étape (lien, tiroir, bouton Retour du navigateur) : reprise + erreurs
+  // effacées, sauf depuis le récapitulatif (`?verifier=1`) : les erreurs s'affichent aussitôt.
+  const check = useSearchParams().has("verifier");
   useEffect(() => {
-    const { setCurrentStep, setErrors } = api.getState();
+    const { setCurrentStep, setErrors, setGroup, data } = api.getState();
     setCurrentStep(stepIndex);
-    setErrors({});
-  }, [api, stepIndex]);
+    if (!check) {
+      setErrors({});
+      return;
+    }
+    const errors = validateStep(step.key, data);
+    if (Object.keys(errors).length === 0) return;
+    if (isMobileViewport()) {
+      const first = step.groups.findIndex((g) =>
+        Object.keys(errors).some((path) => g.fields.some((f) => isPathInField(path, f))),
+      );
+      if (first >= 0) setGroup({ step: step.key, index: first });
+    }
+    setErrors(errors);
+    setTimeout(() => focusFirstError(formRef.current, errors), 120);
+  }, [api, stepIndex, check, step]);
 
   const scrollToCard = useCallback(() => {
     const card = cardRef.current;
@@ -123,8 +140,8 @@ export function StepScreen({ stepIndex }: { stepIndex: number }) {
     completeStep(step.key);
     saveNow(); // « Enregistrer et continuer » : sauvegarde immédiate, sans attendre le délai.
     toast.success(fr.step.saved(step.number));
-    // M7 : la dernière étape mènera au récapitulatif.
-    if (!isLastStep) goTo(stepIndex + 1);
+    if (isLastStep) router.push(`/b/${api.getState().token}/recapitulatif`);
+    else goTo(stepIndex + 1);
   };
 
   const onPrevious = () => {

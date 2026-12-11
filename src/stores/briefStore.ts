@@ -52,6 +52,8 @@ export interface BriefState {
   group: GroupPosition | null;
   /** Version du brief en base (verrou optimiste de la sauvegarde). */
   version: number;
+  /** Date d'envoi (ISO), `null` pour un brouillon. */
+  submittedAt: string | null;
   saveState: SaveState;
   savedAt: string | null;
 
@@ -67,6 +69,8 @@ export interface BriefState {
   setSaveState: (saveState: SaveState) => void;
   /** Sauvegarde réussie : nouvelle version et heure d'enregistrement. */
   markSaved: (version: number, savedAt: string) => void;
+  /** Brief envoyé : lecture seule. */
+  markSubmitted: (submittedAt: string) => void;
   /** Reprend un brouillon local (la sauvegarde automatique l'enverra ensuite). */
   restoreDraft: (draft: DraftSnapshot) => void;
 }
@@ -82,6 +86,7 @@ export interface BriefStoreInit {
   currentStep?: number;
   version?: number;
   savedAt?: string | null;
+  submittedAt?: string | null;
 }
 
 /** Une erreur concerne-t-elle le champ modifié (même chemin, parent ou enfant) ? */
@@ -100,6 +105,7 @@ export function createBriefStore(init: BriefStoreInit) {
     currentStep: init.currentStep ?? 0,
     group: null,
     version: init.version ?? 0,
+    submittedAt: init.submittedAt ?? null,
     saveState: "idle",
     savedAt: init.savedAt ?? null,
 
@@ -138,6 +144,8 @@ export function createBriefStore(init: BriefStoreInit) {
     setSaveState: (saveState) => setState({ saveState }),
 
     markSaved: (version, savedAt) => setState({ version, savedAt }),
+
+    markSubmitted: (submittedAt) => setState({ status: "SUBMITTED", submittedAt }),
 
     restoreDraft: ({ data, completedSteps, currentStep }) =>
       setState({ data: normalize(data), completedSteps, currentStep, errors: {} }),

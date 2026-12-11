@@ -7,9 +7,11 @@ import {
   generateReference,
   generateToken,
   getBriefByToken,
+  getBriefForExport,
   openBrief,
   recordResumeLinkSent,
   saveBrief,
+  submitBrief,
 } from "@/server/briefs";
 import { db } from "@/server/db";
 import { rateLimit } from "@/server/rateLimit";
@@ -198,6 +200,60 @@ describe.skipIf(!hasDb)("briefs (base de test)", () => {
   it("createBrief : référence imposée en double → erreur", async () => {
     const brief = await newBrief();
     await expect(createBrief({ reference: brief.reference })).rejects.toThrow();
+  });
+});
+
+describe.skipIf(!hasDb)("submitBrief (base de test)", () => {
+  it("brief incomplet : INCOMPLETE avec les étapes et le nombre d'informations, reste en brouillon", async () => {
+    const brief = await newBrief();
+    const result = await submitBrief(brief.token, request());
+    expect(result).toMatchObject({ ok: false, code: "INCOMPLETE" });
+    const steps = result.ok ? [] : "steps" in result ? result.steps : [];
+    expect(steps.map((s) => s.key)).toContain("company");
+    expect(steps.every((s) => s.count > 0)).toBe(true);
+    // L'état reçu est tout de même enregistré.
+    const row = await db.brief.findUniqueOrThrow({ where: { token: brief.token } });
+    expect(row).toMatchObject({ status: "DRAFT", version: 1 });
+  });
+
+  it("brief complet : SUBMITTED, toutes les étapes, 100 %, événement SUBMITTED, puis verrouillé", async () => {
+    const brief = await newBrief();
+    const result = await submitBrief(brief.token, request({ data: fullBrief() }));
+    expect(result).toMatchObject({ ok: true });
+    const row = await db.brief.findUniqueOrThrow({ where: { token: brief.token } });
+    expect(row).toMatchObject({
+      status: "SUBMITTED",
+      progress: 100,
+      completedSteps: [...STEP_KEYS],
+    });
+    expect(row.submittedAt).toBeInstanceOf(Date);
+    expect((await eventsOf(brief.token)).map((e) => e.type)).toContain("SUBMITTED");
+    expect((await getBriefByToken(brief.token))?.submittedAt).toBe(row.submittedAt?.toISOString());
+
+    expect(await saveBrief(brief.token, request({ version: row.version }))).toEqual({
+      ok: false,
+      code: "BRIEF_LOCKED",
+    });
+    expect(await submitBrief(brief.token, request({ version: row.version }))).toEqual({
+      ok: false,
+      code: "BRIEF_LOCKED",
+    });
+  });
+
+  it("version dépassée : VERSION_CONFLICT", async () => {
+    const brief = await newBrief();
+    await saveBrief(brief.token, request());
+    expect(await submitBrief(brief.token, request({ data: fullBrief() }))).toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+  });
+
+  it("getBriefForExport : brief et fichiers envoyés ; jeton inconnu → null", async () => {
+    const brief = await newBrief();
+    const found = await getBriefForExport(brief.token);
+    expect(found?.brief).toMatchObject({ reference: brief.reference, status: "DRAFT" });
+    expect(found?.files).toEqual([]);
+    expect(await getBriefForExport("inconnu-0000")).toBeNull();
   });
 });
 

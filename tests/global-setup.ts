@@ -15,8 +15,17 @@ export default function setup() {
       "DATABASE_URL_TEST doit désigner une base dédiée aux tests (nom contenant « test »).",
     );
   }
-  execSync("pnpm prisma migrate deploy", {
-    env: { ...process.env, DATABASE_URL: url },
-    stdio: "pipe",
-  });
+  try {
+    execSync("pnpm prisma migrate deploy", {
+      env: { ...process.env, DATABASE_URL: url },
+      stdio: "pipe",
+    });
+  } catch (error) {
+    const output = String((error as { stdout?: Buffer }).stdout ?? "");
+    throw new Error(
+      `Base de test injoignable (${new URL(url).host}). Démarrez Docker Desktop puis \`pnpm db:up\`, ` +
+        `ou videz DATABASE_URL_TEST pour ignorer les tests de src/server/.
+${output.slice(-400)}`,
+    );
+  }
 }

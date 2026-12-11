@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { emptyBriefData } from "@/lib/brief/defaults";
-import { buildExport, EXPORT_KEYS, type ExportBriefInput } from "@/lib/brief/export";
+import {
+  buildExport,
+  EXPORT_KEYS,
+  exportFileName,
+  type ExportBriefInput,
+} from "@/lib/brief/export";
 import type { BriefData } from "@/lib/brief/types";
 import { fullBriefFiles } from "../../fixtures/full-brief";
 import { empty, full } from "./helpers";
@@ -414,5 +419,24 @@ describe("buildExport — conditions (champs masqués → null)", () => {
     const before = Date.now();
     const out = buildExport(brief(empty()), []);
     expect(Date.parse(out.meta.exported_at)).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe("exportFileName", () => {
+  it("brief-<entreprise>-<référence>.json, sans accents ni espaces", () => {
+    const data = empty((d) => {
+      d.company.brand_name = "Tanà Bois & Fils !";
+    });
+    expect(exportFileName("BS-20261210-7K3Q", data)).toBe(
+      "brief-tana-bois-fils-BS-20261210-7K3Q.json",
+    );
+  });
+
+  it("nom officiel à défaut, référence seule sans nom", () => {
+    const legal = empty((d) => {
+      d.company.legal_name = "SARL Énergie";
+    });
+    expect(exportFileName("BS-1", legal)).toBe("brief-sarl-energie-BS-1.json");
+    expect(exportFileName("BS-1", empty())).toBe("brief-BS-1.json");
   });
 });

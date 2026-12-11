@@ -21,10 +21,23 @@ import {
 } from "@/components/ui/dialog";
 import { useBriefStore, useBriefStoreApi } from "./BriefStoreProvider";
 
-const SaveNowContext = createContext<() => void>(() => {});
+interface AutosaveApi {
+  /** Envoi immédiat des modifications (« Enregistrer et continuer »). */
+  saveNow: () => void;
+  /** Pause pendant l'envoi du brief (attend la sauvegarde en cours). */
+  suspend: () => Promise<void>;
+  resume: () => void;
+}
+
+const AutosaveContext = createContext<AutosaveApi>({
+  saveNow: () => {},
+  suspend: async () => {},
+  resume: () => {},
+});
 
 /** Force l'envoi immédiat des modifications (« Enregistrer et continuer »). */
-export const useSaveNow = () => useContext(SaveNowContext);
+export const useSaveNow = () => useContext(AutosaveContext).saveNow;
+export const useAutosaveControl = () => useContext(AutosaveContext);
 
 const browserEnv = () => ({
   fetch: window.fetch.bind(window),
@@ -45,6 +58,8 @@ export function BriefAutosave({ updatedAt, children }: { updatedAt: string; chil
   const api = useBriefStoreApi();
   const token = useBriefStore((s) => s.token);
   const saveState = useBriefStore((s) => s.saveState);
+  // Brief envoyé : lecture seule, aucune sauvegarde.
+  const isDraft = useBriefStore((s) => s.status === "DRAFT");
   const controller = useRef<AutosaveController | null>(null);
 
   // Lu au premier rendu, avant que la sauvegarde n'écrase la copie locale.
@@ -58,6 +73,7 @@ export function BriefAutosave({ updatedAt, children }: { updatedAt: string; chil
   const offered = useRef(draft);
 
   useEffect(() => {
+    if (!isDraft) return;
     const autosave = createAutosave(api, token, browserEnv());
     controller.current = autosave;
     const onOnline = () => autosave.online();
@@ -81,7 +97,7 @@ export function BriefAutosave({ updatedAt, children }: { updatedAt: string; chil
       autosave.stop();
       controller.current = null;
     };
-  }, [api, token]);
+  }, [api, token, isDraft]);
 
   const restore = () => {
     const local = offered.current;
@@ -92,13 +108,24 @@ export function BriefAutosave({ updatedAt, children }: { updatedAt: string; chil
     setDraft(null);
   };
 
+  const [control] = useState<AutosaveApi>(() => ({
+    saveNow: () => controller.current?.flush(),
+    suspend: async () => {
+      await controller.current?.suspend();
+    },
+    resume: () => controller.current?.resume(),
+  }));
+
   const blocked = saveState === "conflict" || saveState === "locked";
 
   return (
-    <SaveNowContext.Provider value={() => controller.current?.flush()}>
+    <AutosaveContext.Provider value={control}>
       {children}
 
-      <Dialog open={!!draft && !blocked} onOpenChange={(open) => !open && setDraft(null)}>
+      <Dialog
+        open={!!draft && isDraft && !blocked}
+        onOpenChange={(open) => !open && setDraft(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{fr.save.restoreTitle}</DialogTitle>
@@ -136,6 +163,6 @@ export function BriefAutosave({ updatedAt, children }: { updatedAt: string; chil
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SaveNowContext.Provider>
+    </AutosaveContext.Provider>
   );
 }

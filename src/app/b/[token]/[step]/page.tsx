@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BriefShell } from "@/components/brief/BriefShell";
 import { StepScreen } from "@/components/brief/StepScreen";
 import { STEPS } from "@/lib/brief/steps";
+import { requireDraft } from "@/server/pageBrief";
 
 type Params = Promise<{ token: string; step: string }>;
 
@@ -15,8 +16,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /** Une étape du questionnaire : /b/{token}/{slug} (slugs de steps.ts). */
 export default async function StepPage({ params }: { params: Params }) {
-  const index = indexOf((await params).step);
+  const { token, step } = await params;
+  const index = indexOf(step);
   if (index < 0) notFound();
+  await requireDraft(token);
   return (
     <BriefShell stepIndex={index}>
       <StepScreen stepIndex={index} />
