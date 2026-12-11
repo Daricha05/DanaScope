@@ -1,29 +1,40 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { WelcomeView } from "@/components/brief/WelcomeView";
+import { Button } from "@/components/ui/button";
+import { fr } from "@/lib/i18n/fr";
+import { LAST_BRIEF_COOKIE, resumableToken } from "@/server/publicStart";
+import { startBrief } from "./actions";
 
-// Page vitrine minimale de l'outil (ARCHITECTURE.md §2) ; les textes passeront par
-// src/lib/i18n/fr.ts quand le dictionnaire sera créé.
-export default function HomePage() {
+/**
+ * Accueil public : l'écran d'accueil du questionnaire (comme le prototype). « Commencer »
+ * crée un brief ; un navigateur qui a déjà un brief en cours est renvoyé vers celui-ci.
+ */
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ limite?: string }>;
+}) {
+  const token = await resumableToken((await cookies()).get(LAST_BRIEF_COOKIE)?.value);
+  if (token) redirect(`/b/${token}`);
+  const limited = (await searchParams).limite !== undefined;
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-6 py-16">
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="size-9 rounded-[10px] bg-primary" />
-        <h1 className="text-[clamp(32px,5vw,52px)] leading-[1.05] font-bold tracking-tight">
-          BriefSite
-        </h1>
-      </div>
-      <p className="text-lg text-ink-2">
-        Le questionnaire guidé qui permet à nos clients de préparer le brief de leur futur site web.
-      </p>
-      <p>
-        <Link
-          href="/admin"
-          className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-primary px-5 font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-        >
-          Espace agence
-          <ArrowRight className="size-4" aria-hidden />
-        </Link>
-      </p>
-    </main>
+    <WelcomeView
+      homeHref="/"
+      cta={
+        <form action={startBrief} className="grid gap-2">
+          <Button type="submit" size="lg" className="w-fit max-sm:w-full">
+            {fr.welcome.start} <ArrowRight aria-hidden />
+          </Button>
+          {limited ? (
+            <p role="alert" className="text-sm text-err">
+              {fr.welcome.rateLimited}
+            </p>
+          ) : null}
+        </form>
+      }
+    />
   );
 }

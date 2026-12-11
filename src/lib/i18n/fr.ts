@@ -22,6 +22,7 @@ export const fr = {
     start: "Commencer mon brief",
     resume: "Reprendre où je m'étais arrêté",
     draftInfo: (step: number) => `Brouillon en cours · étape ${step} sur 12`,
+    rateLimited: "Trop de briefs créés depuis cette connexion. Réessayez dans une heure.",
     prepTitle: "À avoir sous la main",
     prep: [
       "Votre logo, si vous en avez un",

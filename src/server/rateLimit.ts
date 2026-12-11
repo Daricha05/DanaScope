@@ -47,4 +47,6 @@ export const LIMITS = {
   ip: { limit: 300, window: 60 },
   /** Lien de reprise : 3 envois par heure et par brief. */
   resumeLink: { limit: 3, window: 3600 },
+  /** Nouveau brief depuis la page d'accueil publique : 10 par heure et par IP. */
+  create: { limit: 10, window: 3600 },
 } as const;
