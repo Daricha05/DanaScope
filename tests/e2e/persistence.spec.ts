@@ -45,6 +45,14 @@ test("je remplis 3 étapes, je rouvre le lien ailleurs et je retrouve tout", asy
   await pick(page, /Types de clients/, "Particuliers");
   await continueTo(page, "objectifs");
   await expect(status(page)).toHaveText(/Enregistré à \d\d:\d\d/, { timeout: 45_000 });
+  // L'indicateur peut encore refléter la sauvegarde précédente : attendre celle de l'étape 3.
+  await expect
+    .poll(
+      async () =>
+        (await db.brief.findUniqueOrThrow({ where: { token: brief.token } })).currentStep,
+      { timeout: 45_000 },
+    )
+    .toBe(3);
 
   // Un autre navigateur (aucune copie locale) : tout vient du serveur.
   const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });

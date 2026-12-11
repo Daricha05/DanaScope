@@ -151,6 +151,8 @@ test.describe("ordinateur", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // Plusieurs navigations entre étapes : délai élargi sur un poste lent (suite complète).
+  test.setTimeout(120_000);
 
   test("une partie à la fois, pied fixe, Continuer valide la partie", async ({ page, brief }) => {
     await page.goto(`/b/${brief.token}/identite`);

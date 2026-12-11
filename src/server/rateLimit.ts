@@ -1,9 +1,11 @@
 import { db } from "./db";
 
 /**
- * Limitation de débit à fenêtre fixe, stockée dans PostgreSQL (table RateLimit, sans Redis).
- * Une seule requête SQL atomique : incrémente le compteur ou repart à 1 si la fenêtre est
- * échue.
+ * Limitation de débit à fenêtre fixe, stockée dans la base (table RateLimit, sans Redis).
+ * MySQL : `INSERT … ON DUPLICATE KEY UPDATE` incrémente le compteur, ou le remet à 1 si la
+ * fenêtre est échue, de façon atomique ; la lecture suit dans la même transaction. Les
+ * dates sont calculées ici (UTC, comme Prisma), jamais avec NOW() côté serveur MySQL, dont
+ * le fuseau peut différer.
  */
 
 export interface RateLimitResult {
@@ -17,18 +19,23 @@ export async function rateLimit(
   limit: number,
   windowSeconds: number,
 ): Promise<RateLimitResult> {
-  const rows = await db.$queryRaw<{ count: number; resetAt: Date }[]>`
-    INSERT INTO "RateLimit" ("key", "count", "resetAt")
-    VALUES (${key}, 1, now() + (${windowSeconds}::int * interval '1 second'))
-    ON CONFLICT ("key") DO UPDATE SET
-      "count" = CASE WHEN "RateLimit"."resetAt" <= now() THEN 1 ELSE "RateLimit"."count" + 1 END,
-      "resetAt" = CASE WHEN "RateLimit"."resetAt" <= now() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
-    RETURNING "count", "resetAt"`;
-  const row = rows[0];
+  const now = new Date();
+  const reset = new Date(now.getTime() + windowSeconds * 1000);
+  const [, row] = await db.$transaction([
+    // Les affectations s'évaluent de gauche à droite : `resetAt` est encore l'ancienne
+    // valeur quand `count` est calculé.
+    db.$executeRaw`
+      INSERT INTO RateLimit (\`key\`, \`count\`, resetAt)
+      VALUES (${key}, 1, ${reset})
+      ON DUPLICATE KEY UPDATE
+        \`count\` = IF(resetAt <= ${now}, 1, \`count\` + 1),
+        resetAt = IF(resetAt <= ${now}, ${reset}, resetAt)`,
+    db.rateLimit.findUnique({ where: { key } }),
+  ]);
   if (!row) return { ok: true, retryAfter: 0 };
   return {
     ok: row.count <= limit,
-    retryAfter: Math.max(1, Math.ceil((row.resetAt.getTime() - Date.now()) / 1000)),
+    retryAfter: Math.max(1, Math.ceil((row.resetAt.getTime() - now.getTime()) / 1000)),
   };
 }
 

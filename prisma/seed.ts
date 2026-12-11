@@ -31,6 +31,7 @@ async function main(): Promise<void> {
       token: "demo",
       reference: "BS-20261210-DEMO",
       data: emptyBriefData(),
+      completedSteps: [],
       createdById: admin.id,
       internalNote: "Brief de démonstration créé par le seed.",
       events: { create: { type: "CREATED" } },

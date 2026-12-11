@@ -4,17 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 à M4 validés ; M5 (persistance serveur : Prisma, API `/api/b/{token}`, sauvegarde auto, reprise, hors ligne) réalisé, en attente de validation.** Prochain jalon : M6 (`docs/ROADMAP.md`). `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 à M5 réalisés ; parcours client de M7 (récapitulatif, envoi, `/merci`, lecture seule, export JSON) réalisé, en attente de validation. Restent : emails (fin de M7), fichiers réels (M6), admin (M8).** `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
 - **MinIO** : les images `minio/*` ne sont plus publiées sur Docker Hub ; `docker-compose.yml` utilise `cgr.dev/chainguard/minio` et `cgr.dev/chainguard/minio-client` (sans shell : le bucket est créé via `MC_HOST_local`).
-- **Port PostgreSQL** configurable par `POSTGRES_PORT` (5432 par défaut) ; sur ce poste, 5432 est pris par un autre projet, d'où `5433` dans `.env`.
+- **Base de données : MySQL au lieu de PostgreSQL** (décision du 11/12/2026) : MariaDB 10.4 de XAMPP (service Windows `mysql`, port 3306), utilisateur `briefsite`, bases `briefsite` (dev) et `briefsite_test` (tests). Conséquences : `completedSteps` est une colonne JSON (pas de tableau natif), textes longs en `@db.Text`, `src/server/rateLimit.ts` en SQL MySQL (`ON DUPLICATE KEY UPDATE`, dates calculées en UTC côté Node). Docker n'est plus nécessaire pour la base ; `docker-compose.yml` ne sert plus qu'à MinIO (M6). Le déploiement devra viser un MySQL (et non Neon/PostgreSQL comme dans `ARCHITECTURE.md` §11). Neon : le port 5432 est bloqué sur le réseau de ce poste.
 - **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
-- Docker Desktop doit être démarré avant `pnpm db:up`.
+- XAMPP : le service `mysql` doit tourner (il démarre avec Windows). `pnpm db:up` (Docker) n'est utile que pour MinIO.
 - **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
-- **Base requise pour les tests** : `pnpm test` applique les migrations sur `DATABASE_URL_TEST` (base `briefsite_test`, `tests/global-setup.ts`) pour les tests de `src/server/` ; sans cette variable, ils sont ignorés. Les tests e2e créent un brief neuf par test directement en base (`tests/e2e/fixtures.ts`) : `pnpm db:up && pnpm db:migrate` avant `pnpm test:e2e`. `tests/e2e/global-setup.ts` préchauffe les routes du serveur de dev.
-- **Poste lent** : Docker Desktop peut arrêter les conteneurs sous forte charge mémoire (serveur de dev + navigateurs) ; relancer `pnpm db:up`. Lancer les e2e avec `--workers=1` en cas d'instabilité.
+- **Base requise pour les tests** : `pnpm test` applique les migrations sur `DATABASE_URL_TEST` (base `briefsite_test`, `tests/global-setup.ts`, qui refuse une base de test identique à la base de dev) pour les tests de `src/server/` ; sans cette variable, ils sont ignorés. Les tests e2e créent un brief neuf par test directement en base (`tests/e2e/fixtures.ts`) : `pnpm db:migrate` avant `pnpm test:e2e`. `tests/e2e/global-setup.ts` préchauffe les routes du serveur de dev.
+- **Poste lent** : lancer les e2e avec `--workers=1` en cas d'instabilité.
 
 Outil web full stack permettant aux clients d'une agence web de remplir eux-mêmes le brief de leur futur site vitrine (12 étapes), et à l'agence de recevoir, consulter et exporter ces briefs.
 
@@ -38,7 +38,7 @@ Lis le document concerné **avant** de commencer un jalon :
 
 - **Next.js 15** (App Router, React 19, Server Components par défaut), **TypeScript strict**
 - **Tailwind CSS v4** + **shadcn/ui** (Radix) + **lucide-react**
-- **Prisma** + **PostgreSQL 16**
+- **Prisma** + **MySQL / MariaDB** (les docs disent PostgreSQL 16 : écart assumé, voir plus haut)
 - **Zod** : schémas partagés client/serveur, une seule source pour la validation
 - **Zustand** : état central du questionnaire côté client
 - **Auth.js v5** (credentials) pour l'espace admin uniquement ; les clients accèdent par lien à jeton
@@ -56,7 +56,7 @@ pnpm typecheck      # tsc --noEmit
 pnpm lint           # eslint
 pnpm test           # vitest run
 pnpm test:e2e       # playwright
-pnpm db:up          # docker compose up -d (postgres + minio)
+pnpm db:up          # docker compose up -d (minio ; la base est le MySQL local)
 pnpm db:migrate     # prisma migrate dev
 pnpm db:seed        # admin par défaut + 1 brief de démo
 pnpm db:studio      # prisma studio

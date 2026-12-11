@@ -1,4 +1,5 @@
-// Schéma Prisma de BriefSite (docs/DATA_MODEL.md §3).
+// Schéma Prisma de BriefSite (docs/DATA_MODEL.md §3), adapté à MySQL / MariaDB :
+// pas de tableau natif (`completedSteps` est un tableau JSON), textes longs en @db.Text.
 // Les réponses du client sont un seul document JSON (`Brief.data`, typé BriefData) ;
 // les colonnes utiles aux listes sont dénormalisées à chaque sauvegarde (§5).
 
@@ -7,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -61,7 +62,7 @@ model Brief {
   data           Json // BriefData
   version        Int         @default(0) // contrôle d'accès concurrent
   currentStep    Int         @default(0)
-  completedSteps String[]    @default([])
+  completedSteps Json // StepKey[] (pas de @default sur un Json en MySQL : fourni à la création)
   progress       Int         @default(0) // 0-100, dénormalisé
   // dénormalisés pour la liste admin
   companyName    String?
@@ -70,7 +71,7 @@ model Brief {
   // invitation
   inviteName     String?
   inviteEmail    String?
-  internalNote   String?
+  internalNote   String?     @db.Text
   createdById    String?
   createdBy      User?       @relation("CreatedBy", fields: [createdById], references: [id])
   firstOpenedAt  DateTime?
@@ -121,7 +122,7 @@ model BriefNote {
   brief     Brief    @relation(fields: [briefId], references: [id], onDelete: Cascade)
   authorId  String
   author    User     @relation(fields: [authorId], references: [id])
-  body      String
+  body      String   @db.Text
   createdAt DateTime @default(now())
 }
 

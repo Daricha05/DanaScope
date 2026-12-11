@@ -30,7 +30,12 @@ export interface ClientBrief {
 /** Jetons acceptés : alphabet URL-safe (nanoid), le jeton de démo compris. */
 const TOKEN_PATTERN = /^[\w-]{4,64}$/;
 
-const isStepKey = (key: string): key is StepKey => (STEP_KEYS as readonly string[]).includes(key);
+const isStepKey = (key: unknown): key is StepKey =>
+  typeof key === "string" && (STEP_KEYS as readonly string[]).includes(key);
+
+/** `completedSteps` est un tableau JSON (MySQL n'a pas de tableau natif). */
+const stepKeys = (value: Prisma.JsonValue): StepKey[] =>
+  Array.isArray(value) ? value.filter(isStepKey) : [];
 
 const clientSelect = {
   token: true,
@@ -52,7 +57,7 @@ function toClientBrief(row: Prisma.BriefGetPayload<{ select: typeof clientSelect
     // Anciens documents : remis à la forme actuelle (schema_version).
     data: migrateBriefData(row.data),
     version: row.version,
-    completedSteps: row.completedSteps.filter(isStepKey),
+    completedSteps: stepKeys(row.completedSteps),
     currentStep: row.currentStep,
     updatedAt: row.updatedAt.toISOString(),
     submittedAt: row.submittedAt?.toISOString() ?? null,
@@ -146,7 +151,7 @@ export async function saveBrief(token: string, input: SaveRequest): Promise<Save
     }
 
     const events: Prisma.BriefEventCreateManyInput[] = completedSteps
-      .filter((key) => !brief.completedSteps.includes(key))
+      .filter((key) => !stepKeys(brief.completedSteps).includes(key))
       .map((step) => ({ briefId: brief.id, type: "STEP_COMPLETED", payload: { step } }));
     if (input.offline) events.push({ briefId: brief.id, type: "SAVED_OFFLINE_SYNC" });
     if (events.length > 0) await tx.briefEvent.createMany({ data: events });
@@ -285,6 +290,7 @@ export async function createBrief(input: CreateBriefInput = {}): Promise<ClientB
           token: input.token ?? generateToken(),
           reference: input.reference ?? generateReference(),
           data: data as Prisma.InputJsonValue,
+          completedSteps: [],
           ...denormalize(data, []),
           createdById: input.createdById,
           inviteName: input.inviteName,
