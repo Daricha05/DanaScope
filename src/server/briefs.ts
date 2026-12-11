@@ -228,11 +228,12 @@ export async function submitBrief(token: string, input: SaveRequest): Promise<Su
 /** Brief et fichiers envoyés, prêts pour `buildExport`. */
 export async function getBriefForExport(
   token: string,
-): Promise<{ brief: ExportBriefInput; files: BriefFileInfo[] } | null> {
+): Promise<{ id: string; brief: ExportBriefInput; files: BriefFileInfo[] } | null> {
   if (!TOKEN_PATTERN.test(token)) return null;
   const row = await db.brief.findUnique({
     where: { token },
     select: {
+      id: true,
       reference: true,
       status: true,
       data: true,
@@ -246,8 +247,8 @@ export async function getBriefForExport(
     },
   });
   if (!row) return null;
-  const { files, ...brief } = row;
-  return { brief: { ...brief, data: migrateBriefData(brief.data) }, files };
+  const { id, files, ...brief } = row;
+  return { id, brief: { ...brief, data: migrateBriefData(brief.data) }, files };
 }
 
 // ---------------------------------------------------------------------------

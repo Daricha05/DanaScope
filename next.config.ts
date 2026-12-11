@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   // (bouton « Précédent ») : désactivé. Les erreurs restent affichées en surimpression.
   devIndicators: false,
 
+  // `radix-ui` est un paquet « tonneau » : sans cette option, un Server Component qui
+  // importe `Slot` (Button) envoie au navigateur tous les composants Radix.
+  experimental: { optimizePackageImports: ["radix-ui"] },
+
   async headers() {
     return [
       // Le jeton du lien client ne doit jamais fuiter vers un autre site (ARCHITECTURE.md §8).

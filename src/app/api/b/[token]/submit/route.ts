@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { saveRequestSchema, type IncompleteError, type SubmitResponse } from "@/lib/api/brief";
 import { fr } from "@/lib/i18n/fr";
 import { submitBrief } from "@/server/briefs";
 import { apiError, limitByIp, noStore, readJson, withErrors } from "@/server/http";
+import { notifySubmitted } from "@/server/notify";
 import { LIMITS, rateLimit } from "@/server/rateLimit";
 
 type Context = { params: Promise<{ token: string }> };
@@ -24,6 +25,8 @@ export const POST = withErrors(async (request: Request, { params }: Context) => 
 
   const result = await submitBrief(token, body.data);
   if (result.ok) {
+    // Emails en arrière-plan, après la réponse : le client n'attend pas l'envoi.
+    after(() => notifySubmitted(token));
     return NextResponse.json<SubmitResponse>(
       { submittedAt: result.submittedAt },
       { headers: noStore },

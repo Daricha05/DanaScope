@@ -177,5 +177,44 @@ export const fr = {
     SERVER_ERROR: "Une erreur est survenue. Réessayez dans quelques instants.",
   },
 
+  email: {
+    signature: "L'équipe BriefSite",
+    hello: "Bonjour,",
+    helloName: (name: string) => `Bonjour ${name},`,
+    footer: "Cet email vous a été envoyé par BriefSite.",
+    keepLink: "Gardez ce lien pour vous : il donne accès à vos réponses.",
+    resume: {
+      subject: (reference: string) => `Votre brief ${reference} : lien pour reprendre`,
+      preview: "Reprenez votre brief là où vous vous êtes arrêté.",
+      text: "Vos réponses sont enregistrées. Pour reprendre votre brief là où vous vous êtes arrêté, ouvrez ce lien, depuis n'importe quel appareil :",
+      button: "Reprendre mon brief",
+    },
+    invitation: {
+      subject: "Préparons votre futur site web : votre brief à remplir",
+      preview: "Quelques questions pour préparer votre site, à votre rythme.",
+      text: "Pour préparer votre futur site web, nous vous invitons à remplir notre brief : 12 étapes courtes et guidées, environ 20 à 25 minutes au total. Vos réponses sont enregistrées automatiquement : vous pouvez vous arrêter et reprendre quand vous voulez.",
+      button: "Commencer mon brief",
+    },
+    confirmation: {
+      subject: (reference: string) => `Votre brief ${reference} a bien été envoyé`,
+      preview: "Merci pour votre confiance !",
+      title: "Merci pour votre confiance !",
+      reference: "Votre référence :",
+      button: "Relire mes réponses",
+    },
+    agency: {
+      subject: (reference: string, company: string) => `Nouveau brief reçu : ${company} (${reference})`,
+      preview: (company: string) => `${company} vient d'envoyer son brief.`,
+      title: "Nouveau brief reçu",
+      reference: "Référence",
+      company: "Entreprise",
+      contact: "Contact",
+      submittedAt: "Envoyé le",
+      attachment: "Le brief complet est joint au format JSON.",
+      button: "Ouvrir la fiche dans l'admin",
+      unknownCompany: "Entreprise non renseignée",
+    },
+  },
+
   count: (n: number, one: string, many: string) => `${n} ${plural(n, one, many)}`,
 } as const;

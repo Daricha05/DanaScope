@@ -4,13 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 à M5 réalisés ; parcours client de M7 (récapitulatif, envoi, `/merci`, lecture seule, export JSON) réalisé, en attente de validation. Restent : emails (fin de M7), fichiers réels (M6), admin (M8).** `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 à M5 et M7 réalisés (M7 en attente de validation). Restent : fichiers réels (M6), admin (M8), qualité et mise en production (M9).** `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
 - **MinIO** : les images `minio/*` ne sont plus publiées sur Docker Hub ; `docker-compose.yml` utilise `cgr.dev/chainguard/minio` et `cgr.dev/chainguard/minio-client` (sans shell : le bucket est créé via `MC_HOST_local`).
 - **Base de données : MySQL au lieu de PostgreSQL** (décision du 11/12/2026) : MariaDB 10.4 de XAMPP (service Windows `mysql`, port 3306), utilisateur `briefsite`, bases `briefsite` (dev) et `briefsite_test` (tests). Conséquences : `completedSteps` est une colonne JSON (pas de tableau natif), textes longs en `@db.Text`, `src/server/rateLimit.ts` en SQL MySQL (`ON DUPLICATE KEY UPDATE`, dates calculées en UTC côté Node). Docker n'est plus nécessaire pour la base ; `docker-compose.yml` ne sert plus qu'à MinIO (M6). Le déploiement devra viser un MySQL (et non Neon/PostgreSQL comme dans `ARCHITECTURE.md` §11). Neon : le port 5432 est bloqué sur le réseau de ce poste.
 - **Page d'accueil `/`** (demande du 11/12/2026) : affiche l'écran d'accueil du questionnaire, comme le prototype (et non une page vitrine de l'outil, `ARCHITECTURE.md` §2). « Commencer mon brief » crée un brief (Server Action, 10 par heure et par IP) et ouvre l'étape 1 ; un cookie `briefsite_brief` renvoie ce navigateur vers son brief en cours.
+- **Emails** : les paquets `@react-email/*` sont dépréciés ; les gabarits (`src/emails/`) utilisent le paquet unique `react-email` (v6 : composants + `render`). Envoi via `src/server/email.ts` (`console` | `resend` | `smtp` avec Nodemailer) ; après la soumission, `src/server/notify.ts` est lancé par `after()`. Sans `AGENCY_NOTIFY_EMAIL`, l'agence n'est pas prévenue (avertissement dans le terminal).
 - **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
 - XAMPP : le service `mysql` doit tourner (il démarre avec Windows). `pnpm db:up` (Docker) n'est utile que pour MinIO.
 - **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
