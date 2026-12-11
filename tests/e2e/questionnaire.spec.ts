@@ -28,7 +28,7 @@ async function next(page: Page, slug: string, stepNumber: number) {
 test("parcours complet des 12 étapes", async ({ page, brief }) => {
   await page.goto(`/b/${brief.token}/identite`);
 
-  // Étape 1 — logo envoyé (envoi simulé).
+  // Étape 1 — logo envoyé (envoi réel vers le stockage).
   await page.getByLabel(/^Nom commercial/).fill("Tanà Bois");
   await page.getByLabel(/^Secteur d'activité/).selectOption("Artisanat");
   await page.getByLabel(/^Description courte/).fill("Menuiserie artisanale.");
@@ -41,7 +41,10 @@ test("parcours complet des 12 étapes", async ({ page, brief }) => {
       mimeType: "image/png",
       buffer: Buffer.from("89504e470d0a1a0a", "hex"),
     });
-  await expect(page.getByRole("button", { name: "Supprimer logo.png" })).toBeVisible();
+  // Envoi réel (URL présignée) : premier appel des routes de fichiers, compilées à la demande.
+  await expect(page.getByRole("button", { name: "Supprimer logo.png" })).toBeVisible({
+    timeout: 45_000,
+  });
   await next(page, "activite", 1);
 
   // Étapes 2 à 4.
@@ -165,6 +168,8 @@ test("parcours complet des 12 étapes", async ({ page, brief }) => {
   await page.getByText(/^Je confirme que les informations communiquées sont exactes/).click();
   await page.screenshot({ path: `${SHOTS}/q-step12-1440.png`, fullPage: true });
   await next(page, "", 12);
+  // La dernière étape mène au récapitulatif (première compilation de la page : lente).
+  await expect(page).toHaveURL(/\/recapitulatif$/, { timeout: 45_000 });
 
   // Les 12 étapes sont terminées.
   await expect(page.getByText(/Prêt à envoyer · 100 %/)).toBeVisible();

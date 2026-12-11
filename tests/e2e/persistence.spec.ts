@@ -123,12 +123,16 @@ test("page fermée hors ligne : restauration des réponses gardées sur l'appare
   );
 });
 
-test("modifié dans un autre onglet : conflit de version, proposition de recharger", async ({
+test("modifié ailleurs : conflit de version, proposition de recharger", async ({
   context,
+  browser,
   brief,
 }) => {
+  // Deux appareils (contextes séparés) : deux onglets partageraient la copie locale, et
+  // le second, hydraté après la frappe du premier, proposerait à juste titre de la restaurer.
   const first = await context.newPage();
-  const second = await context.newPage();
+  const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const second = await other.newPage();
   await first.goto(`/b/${brief.token}/identite`);
   await second.goto(`/b/${brief.token}/identite`);
   await first.getByLabel(/^Ville/).fill("Toamasina");
@@ -138,6 +142,7 @@ test("modifié dans un autre onglet : conflit de version, proposition de recharg
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Recharger la page" }).click();
   await expect(second.getByLabel(/^Ville/)).toHaveValue("Toamasina");
+  await other.close();
 });
 
 test("pause : envoi du lien de reprise par email", async ({ page, brief }) => {

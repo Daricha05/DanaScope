@@ -167,7 +167,8 @@ test("petit PDF envoyé tel quel ; URL d'envoi falsifiée refusée", async ({ pa
 });
 
 test("route de nettoyage : refusée sans le secret CRON_SECRET", async ({ request }) => {
-  for (const headers of [{}, { Authorization: "Bearer mauvais-secret" }]) {
+  const attempts: Record<string, string>[] = [{}, { Authorization: "Bearer mauvais-secret" }];
+  for (const headers of attempts) {
     const response = await request.get("/api/cron/cleanup", { headers });
     expect(response.status()).toBe(401);
     expect((await response.json()).error.code).toBe("UNAUTHORIZED");
