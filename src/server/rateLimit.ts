@@ -39,6 +39,11 @@ export async function rateLimit(
   };
 }
 
+/** Remet un compteur à zéro (ex. connexion réussie : seuls les échecs successifs comptent). */
+export async function resetRateLimit(key: string): Promise<void> {
+  await db.rateLimit.deleteMany({ where: { key } });
+}
+
 /** Limites des routes publiques du questionnaire (ARCHITECTURE.md §4 et §8). */
 export const LIMITS = {
   /** Sauvegardes : 60 par minute et par jeton. */
