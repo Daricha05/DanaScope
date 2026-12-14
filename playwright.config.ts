@@ -11,6 +11,9 @@ export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
+  // Poste de développement à 8 Go de RAM : un seul navigateur à la fois, sinon la machine
+  // sature (serveur de dev + plusieurs Chromium). En CI, valeur par défaut de Playwright.
+  workers: process.env.CI ? undefined : 1,
   // Serveur de développement : la première navigation vers une route compile à la demande
   // (plusieurs secondes sous Windows), d'où des délais plus larges que ceux par défaut.
   timeout: 60_000,

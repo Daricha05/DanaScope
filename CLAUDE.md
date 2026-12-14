@@ -18,7 +18,7 @@ Particularités de l'environnement local (écarts assumés par rapport aux docs)
 - XAMPP : le service `mysql` doit tourner (il démarre avec Windows). `pnpm db:up` (Docker) n'est plus nécessaire.
 - **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
 - **Base requise pour les tests** : `pnpm test` applique les migrations sur `DATABASE_URL_TEST` (base `briefsite_test`, `tests/global-setup.ts`, qui refuse une base de test identique à la base de dev) pour les tests de `src/server/` ; sans cette variable, ils sont ignorés. Les tests e2e créent un brief neuf par test directement en base (`tests/e2e/fixtures.ts`) : `pnpm db:migrate` avant `pnpm test:e2e`. `tests/e2e/global-setup.ts` préchauffe les routes du serveur de dev.
-- **Poste lent** : lancer les e2e avec `--workers=1` en cas d'instabilité.
+- **Poste lent (8 Go de RAM)** : `playwright.config.ts` fixe `workers: 1` hors CI ; ne pas laisser `pnpm dev` tourner pendant les e2e (Playwright lance son propre serveur).
 
 Outil web full stack permettant aux clients d'une agence web de remplir eux-mêmes le brief de leur futur site vitrine (12 étapes), et à l'agence de recevoir, consulter et exporter ces briefs.
 
