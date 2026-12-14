@@ -40,7 +40,7 @@ test("accès protégé ; mauvais mot de passe refusé", async ({ page }) => {
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Mot de passe").fill("mauvais");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Email ou mot de passe incorrect.");
+  await expect(page.getByRole("alert").filter({ hasText: "Email ou mot de passe incorrect." })).toBeVisible();
 
   const response = await page.request.get("/api/admin/briefs/xxxxxxxxxx/cdc?format=pdf");
   expect(response.status()).toBe(401);

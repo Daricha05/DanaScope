@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## BriefSite
 
-**État actuel : M0 à M7 réalisés (M6 en attente de validation). Restent : admin (M8), qualité et mise en production (M9).** `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
+**État actuel : M0 à M7 réalisés ; back-office simplifié (M8) réalisé, en attente de validation. Reste : qualité et mise en production (M9).** `BriefSite-docs.zip` est une copie archivée de `CLAUDE.md` + `docs/` : ne pas le modifier, ne pas s'y fier (les fichiers dépliés font foi).
 
 Particularités de l'environnement local (écarts assumés par rapport aux docs) :
 
@@ -14,6 +14,7 @@ Particularités de l'environnement local (écarts assumés par rapport aux docs)
 - **Emails** : les paquets `@react-email/*` sont dépréciés ; les gabarits (`src/emails/`) utilisent le paquet unique `react-email` (v6 : composants + `render`). Envoi via `src/server/email.ts` (`console` | `resend` | `smtp` avec Nodemailer) ; après la soumission, `src/server/notify.ts` est lancé par `after()`. Sans `AGENCY_NOTIFY_EMAIL`, l'agence n'est pas prévenue (avertissement dans le terminal).
 - **Compression des images** : `browser-image-compression` sans Web Worker (`useWebWorker: false`), sinon la bibliothèque charge son worker depuis un CDN externe. Les logos (catégorie `logo`, y compris le type « Logo » de l'étape 7, choisi par défaut) ne sont jamais recompressés.
 - **Tests e2e** : la fixture `page` masque le bandeau d'erreurs du serveur de dev (`nextjs-portal`), qui interceptait les clics sur le pied fixe mobile (avertissements d'hydratation dus au remplissage automatique de Chrome).
+- **Back-office simplifié** (demande du 14/12/2026 : outil interne de l'agence) : `/admin` = liste des briefs en deux onglets (Envoyés / En cours, recherche), fiche « cahier des charges » (`src/lib/brief/cdc.ts`, construit depuis `summary.ts`) exportable en PDF (`@react-pdf/renderer`) et Word (`docx`) via `/api/admin/briefs/{id}/cdc?format=pdf|docx`, page « Équipe » (un compte par personne, sans rôles). Pas de statuts, notes, création de brief, ZIP ni réouverture (`ROADMAP.md` M8). **Pas d'Auth.js** : cookie de session signé HMAC (`AUTH_SECRET`, 14 jours, `src/server/auth.ts`), mots de passe argon2, 5 essais / 15 min par IP.
 - **Prisma fixé en v6** : le schéma de `DATA_MODEL.md` (`prisma-client-js`, `url = env(...)`) n'est plus valide en v7+.
 - XAMPP : le service `mysql` doit tourner (il démarre avec Windows). `pnpm db:up` (Docker) n'est plus nécessaire.
 - **Tests e2e** : Playwright lance `pnpm dev` ; sous Windows, son serveur peut survivre au test (vérifier le port 3000). `next.config.ts` exclut `tests/` et `test-results/` du watcher (sinon recompilations et tests instables).
